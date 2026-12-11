@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>期待値比較</title>
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="期待値比較">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=Inter:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 現場で使う道具。速く、数字が主役
+   IDEA: ホールのデータ表示機 — 条件を入れると時給・日当が大きく出る
+   PICTURE: 比較カードの大きな時給と、機種ごとの日当表そのもの
+   COLOUR and TYPE: 白地/夜は墨色、パチンコ玉の銀パネル、赤をアクセント。Zen Kaku Gothic New + Inter数字
+   LAYOUT: 上に条件バー、タブで比較/機種一覧、機種詳細は下から出るシート */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1115);--ink:light-dark(#16181d,#eceef2);--sub:light-dark(#5d636e,#9aa1ad);--panel:light-dark(#eef0f3,#1a1d24);--line:light-dark(#dde0e5,#2a2e37);--acc:light-dark(#c8102e,#ff5a6e);--plus:light-dark(#1452cc,#6fa0ff);--minus:light-dark(#c8102e,#ff6b7d);--card:light-dark(#ffffff,#151820)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+.num{font-family:Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+header{background:var(--acc);color:#fff;padding:10px max(4vw,14px);display:flex;align-items:center;justify-content:space-between;gap:10px}
+header button{background:transparent;border-color:#fff8;color:#fff}
+.listhead{display:flex;align-items:center;gap:10px;margin-bottom:12px}.listhead h2{margin:0;font-size:20px}
+header h1{margin:0;font-size:22px;font-weight:900;line-height:1.1}
+.cond{background:var(--panel);padding:8px max(4vw,14px) 12px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.cond.closed{padding-bottom:8px}
+.ctog{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px;padding:0;border:0;background:transparent;text-align:left;font-size:14px}
+.ctog .arw{flex:none;font-size:13px;color:var(--sub);border:1px solid var(--line);border-radius:8px;padding:2px 8px;background:var(--card)}
+.cond.closed .ctog .arw{background:var(--acc);border-color:var(--acc);color:#fff;font-size:14px;font-weight:700;padding:7px 14px;border-radius:10px;box-shadow:0 1px 3px #0003}
+.cbody{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:6px}
+.cond.closed .cbody{display:none}
+.cond label{display:grid;font-size:13px;color:var(--sub);gap:2px}
+.cond input{width:76px}
+.mrow{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:end}
+.mq{display:flex;gap:4px}.mq button{min-width:46px;padding:0 6px}.mq button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:var(--card);min-width:64px}
+.seg button.on{background:var(--ink);color:var(--bg)}
+input,select{font:16px Inter,"Zen Kaku Gothic New",sans-serif;height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+button{font:700 15px "Zen Kaku Gothic New",sans-serif;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+:focus-visible{outline:3px solid var(--plus);outline-offset:2px}
+.tabs{display:flex;gap:6px;padding:12px max(4vw,14px) 0}
+.tabs button{flex:1;border-radius:10px 10px 0 0;border-bottom:0}
+.tabs button.on{background:var(--ink);color:var(--bg)}
+main{padding:14px max(4vw,14px) 60px;max-width:1000px;margin:auto}
+.empty{padding:40px 10px;text-align:center;color:var(--sub)}
+.ccard{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;background:var(--card);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px}
+.ccard h3{margin:0;font-size:17px;line-height:1.3}
+.ccard .ins{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
+.ccard .ins label{display:grid;font-size:12px;color:var(--sub)}
+.ccard .ins input{width:84px}
+.stp{display:flex;align-items:stretch}.stp input{width:72px!important;border-radius:0;text-align:center}.stp button{min-width:44px;padding:0;font-size:20px}.stp button:first-child{border-radius:10px 0 0 10px;border-right:0}.stp button:last-child{border-radius:0 10px 10px 0;border-left:0}
+.mv{grid-column:1/-1;display:flex;gap:6px;justify-content:flex-end}
+.mv button{min-width:44px}
+.ccard.top3{border-color:var(--acc)}
+.tcard{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px;background:var(--card)}
+.tcard h3{margin:0;font-size:17px;line-height:1.3}
+th.hl,td.r.hl{background:var(--ink);color:var(--bg)}
+td.cur{outline:3px solid var(--ink);outline-offset:-3px;font-weight:700}
+.res{text-align:right;grid-row:1/3;grid-column:2;align-self:center}
+.res b{display:inline-block;font-size:clamp(26px,7vw,36px);line-height:1.1}
+.res small{color:var(--sub);font-size:13px}
+.rank{display:inline-block;min-width:24px;font-family:Inter;color:var(--sub)}
+.p{color:var(--plus)}.m{color:var(--minus)}
+.g{font-weight:800;background:color-mix(in srgb,var(--plus) 16%,transparent)}
+b.g,span.g{border-radius:6px;padding:0 4px}
+.lg{font-size:12px;color:var(--sub);display:flex;gap:10px;flex-wrap:wrap;margin:0 0 8px}.lg i{font-style:normal;font-weight:700;padding:0 4px;border-radius:4px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.bar input[type=search]{flex:1 1 180px}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:6px 0}
+.row .nm{cursor:pointer}
+.row .nm b{display:block;font-size:16px;line-height:1.3}
+.row .nm span{font-size:13px;color:var(--sub)}
+.row .bd{text-align:right;cursor:pointer}
+.row .bd b{font-size:18px;display:block;line-height:1.1}
+.row .bd span{font-size:12px;color:var(--sub)}
+.rdel{background:var(--minus);border-color:var(--minus);color:#fff}
+.delbar{display:flex;gap:8px;flex-wrap:wrap;padding:10px;margin-bottom:6px;background:var(--panel);border-radius:12px}
+.delbar .rdel{margin-left:auto}
+button:disabled{opacity:.45;cursor:default}
+.chk{width:30px;min-width:30px;height:30px;min-height:30px;padding:0;margin:7px;border:2px solid var(--sub);border-radius:7px;font-size:18px;line-height:1;color:#fff}
+.chk.on{background:var(--minus);border-color:var(--minus)}
+.row.picked{background:color-mix(in srgb,var(--minus) 10%,transparent)}
+.row [data-sel]{cursor:pointer}
+#delmode.on{background:var(--minus);border-color:var(--minus);color:#fff}
+.star{border:0;background:none;font-size:24px;color:var(--line);padding:0;min-width:44px}
+.star.on{color:var(--acc)}
+.sheet{position:fixed;inset:0;background:#0008;display:none;align-items:end;justify-content:center;z-index:20}
+.sheet.open{display:flex}
+.sheet .in{background:var(--bg);width:min(760px,100%);max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px max(4vw,14px) 24px}
+.sheet.full .in{height:100%;max-height:100%;border-radius:0;padding-top:0;padding-bottom:0;display:flex;flex-direction:column}
+.sheet.full #plist{flex:1;overflow:auto}
+.shtop{position:sticky;top:0;background:var(--bg);padding:12px 0 8px;z-index:2;border-bottom:1px solid var(--line)}
+.shrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}.shrow h2{margin:0}
+.shbot{position:sticky;bottom:0;background:var(--bg);display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 0 calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.shbot button{min-height:52px;font-size:17px}
+.xbtn{background:var(--ink);color:var(--bg);border-color:var(--ink);min-height:44px}
+.xfloat{position:sticky;top:-16px;display:flex;justify-content:flex-end;margin:-6px 0 4px;z-index:2;pointer-events:none}.xfloat button{pointer-events:auto}
+.sheet h2{margin:0 0 4px;font-size:22px;line-height:1.2}
+.specs{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--sub);font-size:14px;margin-bottom:10px}
+.specs b{color:var(--ink)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--line);font-size:15px}
+th{font-size:13px;color:var(--sub);font-weight:700;background:var(--panel)}
+td.r{font-weight:700;background:var(--panel)}
+.form{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.form label{display:grid;font-size:13px;color:var(--sub);gap:2px}
+.form .w{grid-column:1/-1}
+.acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px}
+.note{font-size:13px;color:var(--sub);margin-top:8px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}
+.toast.show{opacity:1}
+@keyframes slL{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}
+@keyframes slR{from{transform:translateX(-40px);opacity:0}to{transform:none;opacity:1}}
+.sl-l{animation:slL .24s cubic-bezier(.2,.7,.3,1)}.sl-r{animation:slR .24s cubic-bezier(.2,.7,.3,1)}
+main{overflow-x:clip}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}.sl-l,.sl-r{animation:none}}
+@media(max-width:600px){th,td{font-size:13px;padding:6px 5px}.cond input{width:64px}}
+table.fit{table-layout:fixed}table.fit th:first-child{width:22%}
+@media(max-width:400px){table.fit th,table.fit td{font-size:12.5px;padding:6px 3px}}
+</style>
+</head>
+<body>
+<header><h1>期待値比較</h1><button id="data">機種データ</button></header>
+<div class="cond" id="cond">
+  <button class="ctog" id="ctog" aria-expanded="true" aria-controls="cbody"><span id="csum"></span><span class="arw" id="carw">閉じる ▲</span></button>
+  <div class="cbody" id="cbody">
+  <div class="seg" id="preset"></div>
+  <label>時間<input id="ch" type="number" inputmode="decimal" step="0.5"></label>
+  <label>交換率(玉/100円)<input id="ck" type="number" inputmode="decimal" step="0.1"></label>
+  <div class="mrow"><label>持ち比%<span class="stp"><button data-ms="-5" aria-label="持ち比を5%下げる">−</button><input id="cm" type="number" inputmode="decimal" placeholder="0"><button data-ms="5" aria-label="持ち比を5%上げる">＋</button></span></label><div class="mq"><button data-mq="0">0</button><button data-mq="30">30</button><button data-mq="50">50</button><button data-mq="85">85</button><button data-mq="100">100</button></div></div>
+  </div>
+</div>
+<div class="tabs" id="tabs"><button id="t-cmp" class="on">比較</button><button id="t-tbl">比較表</button></div>
+<main>
+  <section id="v-cmp"></section>
+  <section id="v-tbl" hidden></section>
+  <section id="v-list" hidden>
+    <div class="listhead"><button id="back">← 戻る</button><h2>機種データ</h2></div>
+    <div class="bar">
+      <input id="q" type="search" placeholder="機種名・メーカーで検索">
+      <select id="sort"><option value="u">使った順</option><option value="i">登録順</option><option value="b">ボーダー低い順</option><option value="t">トータル確率順</option><option value="mk">メーカー順</option></select>
+      <button class="pri" id="add">＋ 機種追加</button>
+      <button id="delmode">削除モード</button>
+    </div>
+    <div id="list"></div>
+    <div class="acts"><button id="dlchk">新機種を確認</button><button id="export">機種リストをコピー</button><button id="reset">初期リストに戻す</button></div>
+    <p class="note" id="dlinfo"></p>
+    <p class="note">機種の保存場所です。ボーダーは今の交換率・持ち比での値(1000円あたり)、カッコ内は等価ボーダー。☆を押すと比較タブにも追加されます。</p>
+  </section>
+</main>
+<div class="sheet" id="sheet"><div class="in" id="sin"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+{
+const RAW=`海ブラックライト|230|9.828|140||SANYO
+甘大海4|200|7.095|100||SANYO
+エヴァ15|200|9.393|138||サンキョービスティ
+とある禁書目録|200|8.476|140||藤商事
+とある超電磁(特殊)|183|10.246|140|一旦出玉140固定|藤商事
+慶次黄金|220|9.884|140||ニューギン
+大海5|237.5|9.342|140||SANYO
+北斗無双4|230|9.655|140||サミー
+炎炎消防|220|9.261|140||
+北斗暴凶星|245|9.744|140||
+甘大海5アグネス|175|6.53|100||
+SAO(ソードアート)|200|9.278|138||
+エヴァ咆哮ライト|180|6.82|100||
+リング呪い3|200|9.255|140||
+かぐや様|200|9.515|140||
+リゼロseason2|245|9.057|140||
+大海5ブラックライト|220|9.342|140||
+レイエヴァ|220|9.46|140||
+カヲルエヴァ|220|9.526|140||
+とある魔術2|200|9.001|140||
+甘まわるん大海4|191|8.799|120||
+北斗10|200|9.466|140||
+慶次傾奇|200|9.646|140||
+まどマギ|200|9.464|140||
+とある電磁砲2|220|9.466|140||
+大海5SP(天井あり)|230|9.80|140||
+スマパチ大海5SP|237|9.413|140||
+大海5SP(天井無し)|230|10.35|140||
+からくり2魔王|237|9.39|140||
+地中海2|175|4.911|70||
+東京喰種|241|9.333|140||
+押忍番長|237|9.362|140||
+東京リベンジャーズ|222|9.14|140||
+ブルーロック|230|9.507|140||
+沖海6|220|9.68|140||
+とある科学|220|9.431|140||
+エヴァ17|220|9.44|140||
+北斗11暴凶星|250|9.52|140||
+牙狼12|255|9.465|140||
+甘大海5ブラック|190|6.68|100||
+甘海ジャパン|190|4.92|70||
+慶次黄金の一撃|200|9.24|140||
+まどマギ3粗逆|310|11.139|140||
+リコリス|200|9.21|140||
+ガンダムSEED2|220|9.38|140||`;
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const seed=()=>RAW.trim().split('\n').map((l,i)=>{const[n,s,t,d,note,mk]=l.split('|');return{id:'m'+i,n,s:+s,t:+t,d:+d,note:note||'',mk:mk||''}});
+const PRESET={'東京':{h:11,k:28,m:85},'神奈川':{h:12,k:25,m:85}};
+let M=LS.get('kh_m',null)||seed();
+let S=LS.get('kh_s',{p:'東京',...PRESET['東京']});
+let C=LS.get('kh_c',[]);
+let U=LS.get('kh_used',{});
+const useM=id=>{U[id]=Date.now();LS.set('kh_used',U)};
+const byUse=(a,b)=>(U[b.id]||0)-(U[a.id]||0);
+const ORDER=["エヴァ17", "エヴァ15", "牙狼12", "東京喰種", "大海5SP(天井あり)", "大海5SP(天井無し)", "リゼロ鬼2", "妖怪ウォッチ", "海ブラックライト", "甘大海4", "とある禁書目録", "とある超電磁(特殊)", "慶次黄金", "大海5", "北斗無双4", "炎炎消防", "北斗暴凶星", "甘大海5アグネス", "SAO(ソードアート)", "エヴァ咆哮ライト", "リング呪い3", "かぐや様", "リゼロseason2", "大海5ブラックライト", "レイエヴァ", "カヲルエヴァ", "とある魔術2", "甘まわるん大海4", "北斗10", "慶次傾奇", "まどマギ", "とある電磁砲2", "スマパチ大海5SP", "からくり2魔王", "地中海2", "押忍番長", "東京リベンジャーズ", "ブルーロック", "沖海6", "とある科学", "北斗11暴凶星", "甘大海5ブラック", "甘海ジャパン", "慶次黄金の一撃", "まどマギ3粗逆", "リコリス", "ガンダムSEED2"];
+const rankMap=()=>{const c=LS.get('kh_dl',null),a=c&&c.rows&&c.rows.length?c.rows.map(r=>r.n):ORDER,m={};a.forEach((n,i)=>{if(!(n in m))m[n]=i});return m};
+let RK=rankMap();
+const byOrd=(a,b)=>(RK[a.n]??1e6)-(RK[b.n]??1e6);
+let tab=LS.get('kh_tab','cmp');
+const eff=c=>{const m=byId(c.id);return m&&{...m,s:c.s||m.s}};
+let delMode=false,sel=new Set(),shown=[];
+const delMachine=id=>{const mc=byId(id);if(!mc)return;ask(`「${esc(mc.n)}」を削除しますか？`,()=>{M=M.filter(x=>x.id!==id);C=C.filter(c=>c.id!==id);save();renderAll();toast('削除しました')})};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const rnd=(x,u)=>Math.sign(x)*Math.round(Math.abs(x)/u)*u;
+const yen=v=>(v>0?'+':'')+v.toLocaleString('ja-JP');
+const cls=h=>h>=2000?'p g':h>=1000?'p':'m';
+const save=()=>{LS.set('kh_m',M);LS.set('kh_s',S);LS.set('kh_c',C)};
+const byId=id=>M.find(x=>x.id===id);
+function ev(mc,r,d){const y=100/S.k,m=(+S.m||0)/100,g=d/mc.t;return((g-250/r)*y*m+(g*y-1000/r)*(1-m))*mc.s}
+const hourly=(mc,r,d)=>rnd(ev(mc,r,d),10);
+const daily=(mc,r,d)=>rnd(ev(mc,r,d)*S.h,100);
+const eqB=mc=>mc.t/(mc.d/250);
+function realB(mc,d=mc.d){const y=100/S.k,m=(+S.m||0)/100;return(250*y*m+1000*(1-m))/((d/mc.t)*y)}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),1600)}
+
+function renderCond(){
+  $('preset').innerHTML=Object.keys(PRESET).map(p=>`<button data-p="${p}" class="${S.p===p?'on':''}">${p}</button>`).join('');
+  $('ch').value=S.h;$('ck').value=S.k;$('cm').value=S.m===''?'':S.m;markM();
+}
+function updSum(){$('csum').innerHTML=`<b>${esc(S.p||'カスタム')}</b> <span class="num">${S.h}</span>時間・<span class="num">${S.k}</span>玉・持ち比<span class="num">${S.m===''?0:S.m}</span>%`}
+let condOpen=LS.get('kh_co2',false);
+function setCond(o){condOpen=o;LS.set('kh_co2',o);$('cond').classList.toggle('closed',!o);$('ctog').setAttribute('aria-expanded',o);$('carw').textContent=o?'閉じる ▲':'⚙ 設定を開く ▼'}
+function markM(){updSum();document.querySelectorAll('[data-mq]').forEach(b=>b.classList.toggle('on',S.m!==''&&+b.dataset.mq===+S.m))}
+function setM(v){v=Math.max(0,Math.min(100,Math.round(v)));$('cm').value=v;condIn()}
+function renderAll(){renderCmp();renderList()}
+
+function renderCmp(){
+  const v=$('v-cmp');
+  const rows=C.map(c=>({c,mc:eff(c)})).filter(x=>x.mc);
+  if(!rows.length){v.innerHTML='<div class="empty">「機種を追加」から比べたい機種を選んでください。</div><div class="acts" style="justify-content:center"><button class="pri" id="addc">＋ 機種を追加</button></div>';renderTbl();return}
+  const calc=rows.map(x=>({...x,h:hourly(x.mc,x.c.r,x.c.d),dl:daily(x.mc,x.c.r,x.c.d)}));
+  v.innerHTML=`<div class="bar"><button class="pri" id="addc">＋ 機種を追加</button><button id="sorth">時給順に並べ替え</button><button id="copy">比較結果をコピー</button><button id="clr">全部外す</button></div><p class="note" style="margin:0 0 10px">▲▼で順番を入れ替えできます。上から3機種が「比較表」に並びます。</p>`+calc.map((x,i)=>`
+  <div class="ccard${i<3?' top3':''}">
+    <div><h3><span class="rank">${i+1}</span>${esc(x.mc.n)}</h3>
+    <div class="note" style="margin:0 0 6px">${x.c.s&&x.c.s!==byId(x.c.id).s?`時速${x.mc.s}(標準${byId(x.c.id).s})`:`時速${x.mc.s}`}・T確率${x.mc.t}・ボーダー<span class="num">${realB(x.mc,x.c.d).toFixed(2)}</span></div></div>
+    <div class="res"><div><small>日当 </small><b class="num ${cls(x.h)}">${yen(x.dl)}</b></div><div><small>時給 </small><span class="num ${cls(x.h)}" style="font-weight:700">${yen(x.h)}</span></div></div>
+    <div class="ins">
+      <label>時速<input type="number" inputmode="decimal" data-cs="${x.c.id}" value="${x.mc.s}"></label>
+      <label>回転率<span class="stp"><button data-rs="${x.c.id}" data-v="-0.5" aria-label="0.5下げる">−</button><input type="number" inputmode="decimal" step="0.1" data-cr="${x.c.id}" value="${(+x.c.r).toFixed(1)}"><button data-rs="${x.c.id}" data-v="0.5" aria-label="0.5上げる">＋</button></span></label>
+      <label>出玉<span class="stp"><button data-ds="${x.c.id}" data-v="-1" aria-label="1下げる">−</button><input type="number" inputmode="numeric" data-cd="${x.c.id}" value="${x.c.d}"><button data-ds="${x.c.id}" data-v="1" aria-label="1上げる">＋</button></span></label>
+    </div>
+    <div class="mv"><button data-up="${x.c.id}" ${i===0?'disabled':''} aria-label="上へ">▲</button><button data-dn="${x.c.id}" ${i===calc.length-1?'disabled':''} aria-label="下へ">▼</button><button data-open="${x.c.id}">表</button><button data-rm="${x.c.id}" aria-label="外す">×</button></div>
+  </div>`).join('');
+  renderTbl();
+}
+
+function renderTbl(){
+  const v=$('v-tbl');
+  const rows=C.map(c=>({c,mc:eff(c)})).filter(x=>x.mc).slice(0,3);
+  if(!rows.length){v.innerHTML='<div class="empty">機種を追加すると、上から3機種の表がここに並びます。</div><div class="acts" style="justify-content:center"><button class="pri" id="addt">＋ 機種を追加</button></div>';return}
+  const md=LS.get('kh_tbl',{})._mode||'d',f=md==='h'?hourly:daily;
+  v.innerHTML=`<div class="bar" style="align-items:center"><button class="pri" id="addt">＋ 機種を追加</button><div class="seg"><button data-tmode="d" class="${md==='d'?'on':''}">日当</button><button data-tmode="h" class="${md==='h'?'on':''}">時給</button></div><span class="note" style="margin:0">${esc(S.p||'手入力')} ${S.h}時間・${S.k}玉・持ち比${+S.m||0}%</span></div><div class="lg"><span><i class="m">赤</i>時給1000円未満</span><span><i class="p">青</i>1000円以上</span><span><i class="p g">青地</i>2000円以上</span></div>`+rows.map(({c,mc},i)=>{
+    const r=Math.round(+c.r*10)/10,d=+c.d;
+    const rs=Array.from({length:11},(_,k)=>Math.round((r+(k-5)*0.5)*10)/10).filter(x=>x>0);
+    const ds=[-2,0,2,4].map(k=>d+k).filter(x=>x>0);
+    return `<div class="tcard"><h3><span class="rank">${i+1}</span>${esc(mc.n)}</h3>
+    <div class="note" style="margin:0 0 6px">時速${mc.s}・T確率${mc.t}・ボーダー<span class="num">${realB(mc,d).toFixed(2)}</span>・比較の値 <b class="num">${r.toFixed(1)}回/出玉${d}</b></div>
+    <div class="ins" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px"><label class="note" style="margin:0;display:grid">回転率(太枠)<span class="stp"><button data-rs="${c.id}" data-v="-0.5" aria-label="0.5下げる">−</button><input type="number" inputmode="decimal" step="0.1" data-cr="${c.id}" value="${r.toFixed(1)}"><button data-rs="${c.id}" data-v="0.5" aria-label="0.5上げる">＋</button></span></label><label class="note" style="margin:0;display:grid">出玉(太枠)<span class="stp"><button data-ds="${c.id}" data-v="-1" aria-label="1下げる">−</button><input type="number" inputmode="numeric" data-cd="${c.id}" value="${d}"><button data-ds="${c.id}" data-v="1" aria-label="1上げる">＋</button></span></label></div>
+    <div class="scroll"><table class="fit"><tr><th>回転＼出玉</th>${ds.map(x=>`<th class="num${x===d?' hl':''}">${x}</th>`).join('')}</tr>${rs.map(rr=>`<tr><td class="r num${rr===r?' hl':''}">${rr.toFixed(1)}</td>${ds.map(dd=>{const val=f(mc,rr,dd);return`<td class="num ${cls(hourly(mc,rr,dd))}${rr===r&&dd===d?' cur':''}">${yen(val)}</td>`}).join('')}</tr>`).join('')}</table></div></div>`}).join('');
+}
+
+function renderList(){
+  const q=$('q').value.trim().toLowerCase(),so=$('sort').value;
+  let L=M.map((m,i)=>({m,i,b:realB(m)})).filter(x=>!q||(x.m.n+' '+x.m.mk).toLowerCase().includes(q));
+  if(so==='b')L.sort((a,b)=>a.b-b.b);else if(so==='t')L.sort((a,b)=>a.m.t-b.m.t);else if(so==='u')L.sort((a,b)=>byUse(a.m,b.m)||byOrd(a.m,b.m)||a.i-b.i);else if(so==='mk')L.sort((a,b)=>(a.m.mk||'ん').localeCompare(b.m.mk||'ん','ja')||a.i-b.i);
+  const inC=new Set(C.map(c=>c.id));
+  shown=L.map(x=>x.m.id);
+  for(const id of [...sel])if(!byId(id))sel.delete(id);
+  const top=delMode?`<div class="delbar"><button id="selall">表示中を全選択</button><button id="selnone">選択解除</button><button class="rdel" id="delsel" ${sel.size?'':'disabled'}>選択した${sel.size}件を削除</button></div>`:'';
+  $('list').innerHTML=top+(L.length?L.map(({m,b})=>`<div class="row${delMode&&sel.has(m.id)?' picked':''}">
+    ${delMode?`<button class="chk ${sel.has(m.id)?'on':''}" data-sel="${m.id}" aria-label="選択">${sel.has(m.id)?'✓':''}</button>`:`<button class="star ${inC.has(m.id)?'on':''}" data-star="${m.id}" aria-label="比較に追加">${inC.has(m.id)?'★':'☆'}</button>`}
+    <div class="nm" ${delMode?`data-sel="${m.id}"`:`data-open="${m.id}"`}><b>${esc(m.n)}</b><span>時速${m.s}・T確率${m.t}・出玉${m.d}${m.mk?'・'+esc(m.mk):''}${m.note?'・'+esc(m.note):''}</span></div>
+    ${delMode?`<button class="rdel" data-rdel="${m.id}">削除</button>`:`<div class="bd" data-open="${m.id}"><b class="num">${b.toFixed(2)}</b><span class="num">(${eqB(m).toFixed(2)})</span></div>`}
+  </div>`).join(''):'<div class="empty">見つかりません</div>');
+}
+
+function openDetail(id){
+  const mc=byId(id);if(!mc)return;
+  const c=C.find(x=>x.id===id);
+  const st=LS.get('kh_tbl',{});
+  const r0=Math.floor(realB(mc)*2)/2-1;
+  const sR=st[id]?.r??r0,sD=st[id]?.d??(mc.d-2),sS=st[id]?.s??mc.s,mode=st._mode||'d';
+  $('sin').innerHTML=`<h2>${esc(mc.n)}</h2>
+  <div class="specs"><span>時速 <b class="num">${mc.s}</b></span><span>T確率 <b class="num">${mc.t}</b></span><span>1R出玉 <b class="num">${mc.d}</b></span><span>ボーダー <b class="num">${realB(mc).toFixed(2)}</b></span><span>等価 <b class="num">${eqB(mc).toFixed(2)}</b></span>${mc.mk?`<span>${esc(mc.mk)}</span>`:''}${mc.note?`<span>${esc(mc.note)}</span>`:''}</div>
+  <div class="bar"><label class="note" style="margin:0">回転率の開始 <input id="tr" type="number" step="0.5" inputmode="decimal" value="${sR}" style="width:80px"></label>
+  <label class="note" style="margin:0">時速 <input id="ts" type="number" inputmode="decimal" value="${sS}" style="width:80px"></label>
+  <label class="note" style="margin:0">出玉の開始 <input id="td" type="number" inputmode="numeric" value="${sD}" style="width:80px"></label>
+  <div class="seg"><button data-mode="d" class="${mode==='d'?'on':''}">日当</button><button data-mode="h" class="${mode==='h'?'on':''}">時給</button></div></div>
+  <div class="scroll" id="tbl"></div>
+  <div class="acts"><button id="del" data-id="${id}">削除</button><button id="edit" data-id="${id}">編集</button><button class="pri" data-star="${id}">${c?'比較から外す':'比較に追加'}</button><button id="close">閉じる</button></div>`;
+  const draw=()=>{
+    const r=+$('tr').value||r0,d=+$('td').value||mc.d,md=(LS.get('kh_tbl',{})._mode)||mode;
+    const ds=[0,2,4,6,8].map(k=>d+k),rs=Array.from({length:12},(_,k)=>r+k*0.5);
+    const f=md==='h'?hourly:daily,sp=+$('ts').value||mc.s,mx={...mc,s:sp};
+    $('tbl').innerHTML=`<table><tr><th>回転率＼出玉</th>${ds.map(x=>`<th class="num">${x}</th>`).join('')}</tr>${rs.map(rr=>`<tr><td class="r num">${rr}</td>${ds.map(dd=>{const v=f(mx,rr,dd);return`<td class="num ${cls(hourly(mx,rr,dd))}">${yen(v)}</td>`}).join('')}</tr>`).join('')}</table>
+    <p class="note">条件：時速${sp}・${esc(S.p||'手入力')} ${S.h}時間・${S.k}玉交換・持ち比${+S.m||0}%</p>`;
+    const t=LS.get('kh_tbl',{});t[id]={r,d,s:sp};LS.set('kh_tbl',t);
+  };
+  draw();
+  $('tr').oninput=draw;$('ts').oninput=draw;$('td').oninput=draw;
+  $('sin').querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{const t=LS.get('kh_tbl',{});t._mode=b.dataset.mode;LS.set('kh_tbl',t);$('sin').querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('on',x===b));draw()});
+  openSheet();
+}
+
+const SH='#kh-sheet',DH='#kh-data';
+function openSheet(){if(!$('sin').querySelector('.shtop'))$('sheet').classList.remove('full');if(!$('sin').querySelector('.shtop,.xfloat'))$('sin').insertAdjacentHTML('afterbegin','<div class="xfloat"><button class="xbtn" id="close">✕ 閉じる</button></div>');$('sheet').classList.add('open');if(location.hash!==SH){try{location.hash=SH.slice(1)}catch(e){}}}
+function closeSheet(){$('sheet').classList.remove('open');if(location.hash===SH){try{history.back()}catch(e){}}}
+function openEdit(id,fromPick){
+  const mc=id?byId(id):{n:'',s:200,t:'',d:140,note:'',mk:''};
+  $('sin').innerHTML=`<h2>${id?'機種を編集':'機種を追加'}</h2>
+  <form id="ef" class="form">
+    <label class="w">機種名<input name="n" required value="${esc(mc.n)}"></label>
+    <label>時速(回転/時)<input name="s" type="number" step="any" inputmode="decimal" required value="${mc.s}"></label>
+    <label>トータル確率<input name="t" type="number" step="any" inputmode="decimal" required value="${mc.t}"></label>
+    <label>1R出玉参考値<input name="d" type="number" step="any" inputmode="decimal" required value="${mc.d}"></label>
+    <label>メーカー<input name="mk" value="${esc(mc.mk)}"></label>
+    <label class="w">補足<input name="note" value="${esc(mc.note)}"></label>
+    <div class="acts w"><button type="button" id="${fromPick?'pback':'close'}">${fromPick?'← 戻る':'キャンセル'}</button><button class="pri" type="submit">保存</button></div>
+  </form>`;
+  $('ef').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),o={n:f.get('n').trim(),s:+f.get('s'),t:+f.get('t'),d:+f.get('d'),mk:f.get('mk').trim(),note:f.get('note').trim()};
+    if(!o.n||!(o.s>0)||!(o.t>0)||!(o.d>0)){toast('数字を確認してください');return}
+    if(id){Object.assign(byId(id),o);save();renderAll();closeSheet();toast('保存しました');return}
+    const nid='u'+Date.now();M.push({id:nid,...o});save();
+    if(fromPick){const pp=pickPos,pn=pickN;openPick(pp);pickN=pn;addC(nid);toast(`${o.n}を機種データに登録して追加しました`)}else{renderAll();closeSheet();toast('機種データに登録しました')}};
+  openSheet();
+}
+
+function ask(msg,ok){
+  $('sin').innerHTML=`<h2 style="font-size:18px">${msg}</h2><div class="acts"><button id="close">やめる</button><button class="pri" id="yes">実行</button></div>`;
+  $('yes').onclick=()=>{ok();closeSheet()};
+  openSheet();
+}
+
+function addC(id){if(C.some(c=>c.id===id))return;useM(id);const mc=byId(id);const e={id,r:Math.round(realB(mc))+1,d:mc.d};
+  if(pickPos==='top'){C.splice(Math.min(pickN,C.length),0,e);pickN++}else C.push(e);save();renderAll();drawPick();toast(`${mc.n}を追加しました`)}
+function openPick(pos){pickPos=pos;pickN=0;pickU={...U};
+  $('sin').innerHTML=`<div class="shtop"><div class="shrow"><h2>機種を追加</h2><button class="xbtn" id="close">✕ 閉じる</button></div><input id="pq" type="search" placeholder="機種名・メーカーで検索" style="width:100%"><p class="note" style="margin:4px 0 0">${pos==='top'?'比較表の上から順に入ります。':'比較タブのいちばん下に入ります。'}</p></div><div id="plist"></div><div class="shbot"><button id="newm">新しい機種を登録</button><button class="pri" id="close">閉じる</button></div>`;
+  $('sheet').classList.add('full');
+  $('pq').oninput=drawPick;drawPick();openSheet()}
+function drawPick(){const el=$('plist');if(!el)return;const q=$('pq').value.trim().toLowerCase(),inC=new Set(C.map(c=>c.id));
+  const L=M.map((m,i)=>({m,i})).filter(({m})=>!q||(m.n+' '+m.mk).toLowerCase().includes(q)).sort((a,b)=>((pickU[b.m.id]||0)-(pickU[a.m.id]||0))||byOrd(a.m,b.m)||a.i-b.i).map(x=>x.m);
+  el.innerHTML=L.length?L.map(m=>`<div class="row" style="grid-template-columns:minmax(0,1fr) auto"><div><b style="display:block;line-height:1.3">${esc(m.n)}</b><span class="note" style="margin:0">時速${m.s}・T確率${m.t}・ボーダー${realB(m).toFixed(2)}</span></div>${inC.has(m.id)?'<button disabled>追加済み</button>':`<button class="pri" data-pick="${m.id}">追加</button>`}</div>`).join(''):'<div class="empty">見つかりません。「新しい機種を登録」から登録できます。</div>'}
+function toggleStar(id){
+  const i=C.findIndex(c=>c.id===id);
+  if(i>=0)C.splice(i,1);else{useM(id);const mc=byId(id);C.push({id,r:Math.round(realB(mc))+1,d:mc.d})}
+  save();renderAll();
+}
+
+const T=['cmp','tbl'];let dataView=false,pickPos='end',pickN=0,pickU={};
+function showData(on){dataView=on;$('tabs').hidden=on;$('v-list').hidden=!on;T.forEach(k=>$('v-'+k).hidden=on||k!==tab);$('data').hidden=on;window.scrollTo(0,0);if(!on)renderAll()}
+function setTab(t){if(!T.includes(t))t='cmp';const dir=T.indexOf(t)-T.indexOf(tab);tab=t;LS.set('kh_tab',t);T.forEach(k=>{$('t-'+k).classList.toggle('on',k===t);$('v-'+k).hidden=k!==t});
+  const v=$('v-'+t);v.classList.remove('sl-l','sl-r');if(dir){void v.offsetWidth;v.classList.add(dir>0?'sl-l':'sl-r')}}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button,[data-open],[data-sel]');if(!b||b.disabled)return;
+  const d=b.dataset;
+  if(d.p){S={p:d.p,...PRESET[d.p]};save();renderCond();renderAll()}
+  else if(d.ms)setM((+S.m||0)+ +d.ms);
+  else if(d.mq)setM(+d.mq);
+  else if(d.star){toggleStar(d.star);if($('sheet').classList.contains('open'))openDetail(d.star)}
+  else if(d.open)openDetail(d.open);
+  else if(d.rm){C=C.filter(c=>c.id!==d.rm);save();renderAll()}
+  else if(b.id==='close')closeSheet();
+  else if(b.id==='edit')openEdit(d.id);
+  else if(b.id==='del')delMachine(d.id);
+  else if(d.rdel)delMachine(d.rdel);
+  else if(d.pick)addC(d.pick);
+  else if(b.id==='addc')openPick('end');
+  else if(b.id==='addt')openPick('top');
+  else if(b.id==='newm')openEdit(null,true);
+  else if(b.id==='pback'){const pp=pickPos,pn=pickN;openPick(pp);pickN=pn}
+  else if(b.id==='data'){showData(true);try{location.hash=DH.slice(1)}catch(e){}}
+  else if(b.id==='back'){if(location.hash===DH){try{history.back()}catch(e){showData(false)}}else showData(false)}
+  else if(d.ds){const c=C.find(x=>x.id===d.ds);if(c){const v=+c.d+ +d.v;if(v>0){c.d=v;save();renderCmp()}}}
+  else if(d.up||d.dn){const id=d.up||d.dn,i=C.findIndex(c=>c.id===id),j=i+(d.up?-1:1);if(i>=0&&j>=0&&j<C.length){[C[i],C[j]]=[C[j],C[i]];save();renderCmp()}}
+  else if(d.tmode){const t=LS.get('kh_tbl',{});t._mode=d.tmode;LS.set('kh_tbl',t);renderTbl()}
+  else if(b.id==='sorth'){C.sort((a,b)=>{const x=eff(a),y=eff(b);return(y?hourly(y,b.r,b.d):-1e9)-(x?hourly(x,a.r,a.d):-1e9)});save();renderCmp();toast('時給順に並べ替えました')}
+  else if(d.rs){const c=C.find(x=>x.id===d.rs);if(c){const v=Math.round((+c.r+ +d.v)*10)/10;if(v>0){c.r=v;save();renderCmp()}}}
+  else if(d.sel){sel.has(d.sel)?sel.delete(d.sel):sel.add(d.sel);renderList()}
+  else if(b.id==='selall'){shown.forEach(id=>sel.add(id));renderList()}
+  else if(b.id==='selnone'){sel.clear();renderList()}
+  else if(b.id==='delsel'){const ids=[...sel];if(!ids.length)return;const names=ids.slice(0,5).map(id=>esc(byId(id).n)).join('、')+(ids.length>5?` ほか${ids.length-5}件`:'');
+    ask(`${ids.length}件を削除しますか？<br><small style="font-weight:500">${names}</small>`,()=>{const s=new Set(ids);M=M.filter(x=>!s.has(x.id));C=C.filter(c=>!s.has(c.id));sel.clear();save();renderAll();toast(`${ids.length}件削除しました`)})}
+  else if(b.id==='delmode'){delMode=!delMode;if(!delMode)sel.clear();b.classList.toggle('on',delMode);b.textContent=delMode?'削除モード終了':'削除モード';renderList()}
+  else if(b.id==='add')openEdit(null);
+  else if(b.id==='reset')ask('機種リストを最初の状態に戻しますか？追加・編集した分は消えます。',()=>{M=seed();{const c=LS.get('kh_dl',null);if(c)c.rows.forEach((x,i)=>{if(!M.some(m=>m.n===x.n))M.push({id:'d'+Date.now().toString(36)+'_'+i,...x})})}C=C.filter(c=>byId(c.id));save();renderAll();toast('戻しました')});
+  else if(b.id==='clr')ask('比較から全部外しますか？',()=>{C=[];save();renderAll()});
+  else if(b.id==='copy'){
+    const rows=C.map(c=>({c,mc:eff(c)})).filter(x=>x.mc).map(x=>({...x,h:hourly(x.mc,x.c.r,x.c.d)}));
+    const txt=`期待値比較(${S.p||'手入力'} ${S.h}h・${S.k}玉・持ち比${+S.m||0}%)\n`+rows.map((x,i)=>`${i+1}. ${x.mc.n} ${(+x.c.r).toFixed(1)}回/出玉${x.c.d} 時給${yen(x.h)} 日当${yen(daily(x.mc,x.c.r,x.c.d))}`).join('\n');
+    navigator.clipboard.writeText(txt).then(()=>toast('コピーしました'),()=>toast('コピーできませんでした'));
+  }
+  else if(b.id==='export'){const txt='#期待値比較リスト '+M.length+'機種\n'+M.map(m=>[m.n,m.s,m.t,m.d,m.note,m.mk].join('|')).join('\n');
+    navigator.clipboard.writeText(txt).then(()=>toast(M.length+'機種をコピーしました'),()=>{$('sin').innerHTML=`<h2 style="font-size:18px">下の文字を全部選んでコピーしてください</h2><textarea readonly style="width:100%;height:50vh;font-size:13px">${esc(txt)}</textarea><div class="acts"><button id="close">閉じる</button></div>`;openSheet()})}
+  else if(b.id&&b.id.startsWith('t-'))setTab(b.id.slice(2));
+});
+{let sx=0,sy=0,ok=false;const mn=document.querySelector('main');
+mn.addEventListener('touchstart',e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY;const sc=e.target.closest('.scroll');ok=!(sc&&sc.scrollWidth>sc.clientWidth+2)&&!e.target.closest('input,select,textarea')},{passive:true});
+mn.addEventListener('touchend',e=>{if(!ok||dataView)return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5){const i=T.indexOf(tab)+(dx<0?1:-1);if(i>=0&&i<T.length){setTab(T[i]);const tb=document.querySelector('.tabs');if(tb.getBoundingClientRect().top<0)tb.scrollIntoView()}}},{passive:true});}
+window.addEventListener('hashchange',()=>{const h=location.hash;
+  if(h!==SH&&$('sheet').classList.contains('open'))$('sheet').classList.remove('open');
+  if(h!==SH&&h!==DH&&dataView)showData(false);});
+if(location.hash===SH||location.hash===DH){try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
+$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet()});
+document.addEventListener('change',e=>{
+  const d=e.target.dataset;
+  if(d.cr||d.cd||d.cs){const c=C.find(x=>x.id===(d.cr||d.cd||d.cs));const v=+e.target.value;if(c&&v>0){if(d.cr)c.r=Math.round(v*10)/10;else if(d.cd)c.d=v;else c.s=v;save();renderCmp()}}
+});
+const condIn=()=>{const h=+$('ch').value,k=+$('ck').value;if(h>0)S.h=h;if(k>0)S.k=k;S.m=$('cm').value===''?'':+$('cm').value;
+  const p=Object.keys(PRESET).find(p=>PRESET[p].h===S.h&&PRESET[p].k===S.k);S.p=p||'';markM();
+  $('preset').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.p===S.p));save();renderAll()};
+['ch','ck','cm'].forEach(i=>$(i).addEventListener('input',condIn));
+$('q').addEventListener('input',renderList);$('sort').addEventListener('change',renderList);
+const DLURL='https://docs.google.com/spreadsheets/d/1a22wIwIoie-58siq4K58XstcUs4jxPLMcdaVRyBj3a4/gviz/tq?tqx=out:csv&gid=495966968';
+let dlSeen=LS.get('kh_seen',null);
+if(!dlSeen){dlSeen=[...new Set([...M.map(m=>m.n),...seed().map(m=>m.n)])];LS.set('kh_seen',dlSeen)}
+function parseCSV(t){const R=[];let r=[],f='',q=false;t=t.replace(/^\uFEFF/,'');for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){r.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);R.push(r);r=[];f=''}else f+=c}if(f!==''||r.length){r.push(f);R.push(r)}return R}
+function dlRows(t){return parseCSV(t).slice(1).map(r=>({n:(r[0]||'').trim(),s:+r[1],t:+r[2],d:+r[3],note:(r[4]||'').trim(),mk:(r[5]||'').trim()})).filter(x=>x.n&&x.s>0&&x.t>0&&x.d>0)}
+/* 配布シートの読み込み(2026-12-08 てつさん決定「いつも最新で上書き」)：同じ名前の機種は時速・T確率・出玉・メモ・メーカーを配布の値で上書き。まだ見たことのない機種は足す。自分で消した機種は戻さない */
+function mergeDL(rows,all){const add=[];let upd=0;rows.forEach((x,i)=>{const f=M.find(m=>m.n===x.n);if(f){['s','t','d','note','mk'].forEach(k=>{if((f[k]??'')!==x[k]){f[k]=x[k];upd++}});if(!dlSeen.includes(x.n))dlSeen.push(x.n);return}if(!all&&dlSeen.includes(x.n))return;if(!dlSeen.includes(x.n))dlSeen.push(x.n);M.push({id:'d'+Date.now().toString(36)+'_'+i,...x});add.push(x.n)});LS.set('kh_seen',dlSeen);if(add.length||upd){save();renderAll()}return add}
+function dlInfo(){const c=LS.get('kh_dl',null);$('dlinfo').textContent=c?`配布リスト：${c.at} に読み込み(${c.rows.length}機種)`:'配布リスト：まだ読み込めていません(電波を確認してください)'}
+function loadDL(manual){if(!DLURL||DLURL.indexOf('__')===0){dlInfo();return}
+  const ctl=window.AbortController?new AbortController():null,tm=setTimeout(()=>ctl&&ctl.abort(),8000);
+  fetch(DLURL,{cache:'no-store',signal:ctl?ctl.signal:undefined}).then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{clearTimeout(tm);const rows=dlRows(t);if(!rows.length)throw 0;
+    const n=new Date();LS.set('kh_dl',{rows,at:(n.getMonth()+1)+'/'+n.getDate()+' '+('0'+n.getHours()).slice(-2)+':'+('0'+n.getMinutes()).slice(-2)});
+    RK=rankMap();const add=mergeDL(rows);dlInfo();renderList();
+    if(add.length)toast('新しい機種を追加：'+add.slice(0,3).join('、')+(add.length>3?` ほか${add.length-3}件`:''));else if(manual)toast('新しい機種はありません');
+  }).catch(()=>{clearTimeout(tm);dlInfo();if(manual)toast('配布リストを読み込めませんでした')})}
+$('dlchk').addEventListener('click',()=>loadDL(true));
+$('ctog').addEventListener('click',()=>setCond(!condOpen));setCond(condOpen);
+renderCond();setTab(tab);renderAll();dlInfo();loadDL(false);
+}
+</script>
+</body>
+</html>
