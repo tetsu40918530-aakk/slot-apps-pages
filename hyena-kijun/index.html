@@ -151,6 +151,10 @@ h1{font-size:clamp(30px,7vw,44px);line-height:1.05;margin:4px 0 6px;font-weight:
 .rc.go::after{content:"›";margin-left:auto;color:var(--sub)}
 .rc .k{color:var(--red);font-weight:900}
 .rc.del b{text-decoration:line-through;color:var(--sub)}
+.xl{color:var(--blue);font-weight:800;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.retbtn{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:50;border:0;border-radius:22px;background:var(--red);color:#fff;font-weight:900;font-size:15px;min-height:44px;padding:0 20px;box-shadow:0 4px 14px rgba(0,0,0,.3);font-family:inherit}
+.sec.flash{animation:flash 1.6s}
+@keyframes flash{0%,40%{background:var(--bluebg)}100%{background:transparent}}
 .ubadge{display:inline-block;font-size:11px;font-weight:900;color:#fff;background:var(--red);border-radius:6px;padding:0 6px;margin-left:8px;vertical-align:middle;line-height:20px}
 .udot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-left:2px}
 .ptabs .on .udot{background:#fff}
@@ -201,7 +205,7 @@ const DATA_URL = 'https://script.google.com/macros/s/AKfycbyXzmaH22ngxBVFCqWBm_D
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_V = '2026-12-10a';
+const APP_V = '2026-12-15a';
 // 2026-12-08〜 本体は GitHub Pages から読み込み役(Netlify)経由で表示。新しい版かどうかは本体の置き場を見て確かめる
 const BODY_URL = 'https://tetsu40918530-aakk.github.io/slot-apps-pages/hyena-kijun/index.html';
 const RECENT_DAYS = 30;
@@ -330,6 +334,68 @@ function paneHtml(m) {
   ${!idx.length && !showEx && !showGi ? `<p class="empty">${tab === 'yame' ? 'やめ方の記載はありません' : 'まだ何も書かれていません'}</p>` : ''}</div>
   ${tabs.length > 1 ? `<p class="swhint">左右にスワイプで「${tabs.map(x => x[1]).join('・')}」を切り替え</p>` : ''}`;
 }
+
+// やめ方の本文に出てくる「〇〇狙い」「やめどき注意リスト」「〇〇当選時のやめどき」を、その見出しへのリンクにする(2026-12-15)
+let yameRet = null; // { id, y } やめ方に戻る位置
+const xCore = t => t.replace(/（[^）]*）|\([^)]*\)/g, '').replace(/[\s:：]/g, '').replace(/狙い$/, '');
+function xTarget(m, phrase, own) {
+  const ph = phrase.replace(/\s/g, '');
+  const cand = m.sections.map((s, i) => ({ s, i })).filter(x => x.i !== own && cat(x.s) !== 'yame' && x.s.t !== 'メモ');
+  if (/注意リスト/.test(ph)) { const h = m.sections.findIndex((s, i) => i !== own && /注意/.test(s.t) && /やめ|止め/.test(s.t)); return h >= 0 ? { i: h, at: ph.search(/やめ(どき|時|方)?の?注意リスト/) } : null; }
+  const pc = ph.replace(/^.*[はのをがでに、]/, '').replace(/狙い$/, '');
+  let best = null;
+  for (const x of cand) {
+    const cores = [xCore(x.s.t)];
+    (x.s.t.match(/（([^）]*)）|\(([^)]*)\)/g) || []).forEach(a => { const c = xCore(a.slice(1, -1)); if (c.length >= 3 && !/^(演出|暫定|追記|見分け方)$/.test(c)) cores.push(c); });
+    for (const c of cores) {
+      if (c.length < 2) continue;
+      const k = ph.lastIndexOf(c);
+      if (k >= 0 && (!best || c.length > best.len)) best = { i: x.i, len: c.length, at: k };
+      else if (pc.length >= 2 && c.includes(pc) && (!best || pc.length > best.len)) best = { i: x.i, len: pc.length, at: ph.length - pc.length - 2 };
+    }
+  }
+  return best;
+}
+function xYameTarget(m, phrase, own) {
+  const q = (phrase.match(/「([^」]+)」/) || [])[1]; if (!q) return null;
+  const h = m.sections.findIndex((s, i) => i !== own && cat(s) === 'yame' && s.t.includes('「' + q + '」'));
+  return h >= 0 ? { i: h, at: 0 } : null;
+}
+function linkYame(m) {
+  const pane = document.getElementById('pane'); if (!pane) return;
+  const RX = /[^\s・、。，,：:…『』（）()＜＞<>｜|\/／]+?狙い(?!目)|やめ(?:どき|時|方)?の?注意リスト|(?:上位)?(?:AT|CZ|ボーナス|ST)「[^」]+」当選時のやめ(?:どき|時|方)/g;
+  pane.querySelectorAll('section.sec').forEach(sec => {
+    const own = sec.id && /^s\d+$/.test(sec.id) ? +sec.id.slice(1) : -1;
+    const w = document.createTreeWalker(sec, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest('h2,button,a,.xl') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+    const nodes = []; while (w.nextNode()) nodes.push(w.currentNode);
+    nodes.forEach(n => {
+      const tx = n.nodeValue; let last = 0, hit = false; const fr = document.createDocumentFragment();
+      tx.replace(RX, (ph, pos) => {
+        const tg = /当選時のやめ/.test(ph) ? xYameTarget(m, ph, own) : xTarget(m, ph, own);
+        if (!tg) return ph;
+        const st = pos + Math.max(0, tg.at);
+        fr.append(tx.slice(last, st));
+        const a = document.createElement('span'); a.className = 'xl'; a.dataset.xjump = tg.i; a.setAttribute('role', 'link');
+        a.textContent = tx.slice(st, pos + ph.length); fr.append(a); last = pos + ph.length; hit = true; return ph;
+      });
+      if (!hit) return; fr.append(tx.slice(last)); n.replaceWith(fr);
+    });
+  });
+}
+function retBtn() {
+  let b = document.getElementById('retbtn'); const m = cur();
+  const show = yameRet && m && m.id === yameRet.id && location.hash !== '#memo';
+  if (!show) { if (b) b.remove(); if (yameRet && (!m || m.id !== yameRet.id)) yameRet = null; return; }
+  if (!b) { b = document.createElement('button'); b.id = 'retbtn'; b.className = 'retbtn'; b.textContent = '← やめ方に戻る'; b.onclick = () => { const y = yameRet.y; yameRet = null; goTab('yame', -1); window.scrollTo(0, y); retBtn(); }; document.body.append(b); }
+}
+function xJump(i) {
+  const m = cur(); if (!m || !m.sections[i]) return;
+  const t = cat(m.sections[i]);
+  if (curTab(m) === 'yame') yameRet = { id: m.id, y: window.scrollY };
+  if (t !== curTab(m)) goTab(t, 1);
+  const el = document.getElementById('s' + i); if (el) { const hd = Math.max(0, ...[...document.querySelectorAll('header,.ptabs,.chips')].map(x => x.getBoundingClientRect().bottom).filter(v => v < innerHeight / 2)); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 8 - (hd > 0 ? hd + (el.getBoundingClientRect().top < hd ? 0 : 0) : 0)); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+  retBtn();
+}
 function slide(el, d) { if (!el || !d) return; el.classList.remove('sl', 'sr'); void el.offsetWidth; el.classList.add(d > 0 ? 'sl' : 'sr'); }
 function toTabTop() { const a = document.getElementById('tabtop'); if (!a) return; const y = a.getBoundingClientRect().top + window.scrollY - 70; if (window.scrollY > y) window.scrollTo(0, y); }
 function goTab(k, d) {
@@ -452,6 +518,8 @@ function render() {
   const m = cur();
   app.innerHTML = location.hash === '#memo' ? memoPage() : m ? detailView(m) : listView();
   window.scrollTo(0, keepY);
+  if (m && location.hash !== '#memo' && curTab(m) === 'yame') linkYame(m);
+  retBtn();
 }
 
 let lastHash = location.hash;
@@ -460,6 +528,7 @@ $('#q').addEventListener('input', e => { query = e.target.value; if (location.ha
 $('#home').addEventListener('click', () => { location.hash = ''; });
 
 app.addEventListener('click', e => {
+  const xl = e.target.closest('.xl'); if (xl) { xJump(+xl.dataset.xjump); return; }
   const t = e.target.closest('button,a'); if (!t) return;
   const m = cur();
   if (t.dataset.sort) { sortKey = t.dataset.sort; try { localStorage.setItem('hy-sort', sortKey); } catch (er) {} render(); return; }
