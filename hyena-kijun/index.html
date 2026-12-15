@@ -155,6 +155,16 @@ h1{font-size:clamp(30px,7vw,44px);line-height:1.05;margin:4px 0 6px;font-weight:
 .retbtn{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:50;border:0;border-radius:22px;background:var(--red);color:#fff;font-weight:900;font-size:15px;min-height:44px;padding:0 20px;box-shadow:0 4px 14px rgba(0,0,0,.3);font-family:inherit}
 .sec.flash{animation:flash 1.6s}
 @keyframes flash{0%,40%{background:var(--bluebg)}100%{background:transparent}}
+.vcards{display:flex;flex-direction:column;margin:6px 0 4px;border-top:1px solid var(--line)}
+.vc{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;padding:10px 2px;border-bottom:1px solid var(--line)}
+.vq{flex:1 1 55%;min-width:0;font-weight:800;font-size:15px;line-height:1.45}
+.vbs{flex:0 1 auto;max-width:100%;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin-left:auto}
+.vb{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-weight:900;font-size:14px;line-height:1.35;border-radius:8px;padding:5px 12px;min-width:76px;max-width:220px}
+.vb small{font-size:10px;font-weight:700;opacity:.75}
+.vb.v0{background:var(--card);color:var(--sub);border:1px solid var(--line)}
+.vb.v1{background:var(--bluebg);color:var(--blue)}
+.vb.v2{background:var(--warnbg);color:var(--warn)}
+.vb.v3{background:var(--redbg);color:var(--red)}
 .ubadge{display:inline-block;font-size:11px;font-weight:900;color:#fff;background:var(--red);border-radius:6px;padding:0 6px;margin-left:8px;vertical-align:middle;line-height:20px}
 .udot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-left:2px}
 .ptabs .on .udot{background:#fff}
@@ -205,7 +215,7 @@ const DATA_URL = 'https://script.google.com/macros/s/AKfycbyXzmaH22ngxBVFCqWBm_D
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_V = '2026-12-15a';
+const APP_V = '2026-12-15c';
 // 2026-12-08〜 本体は GitHub Pages から読み込み役(Netlify)経由で表示。新しい版かどうかは本体の置き場を見て確かめる
 const BODY_URL = 'https://tetsu40918530-aakk.github.io/slot-apps-pages/hyena-kijun/index.html';
 const RECENT_DAYS = 30;
@@ -252,6 +262,8 @@ const splitSent = l => {
   if (cur) out.push(cur);
   return out;
 };
+// 示唆の強さで札の色を分ける：赤=天国・確定級、黄=〇〇以上濃厚・期待度アップ、灰=デフォルト・なし、青=そのほか
+const vlv = t => /デフォルト|^なし$|^[-－—]$/.test(t) ? 'v0' : /天国濃厚|天国[A-Z]|天国C|確定|継続濃厚|最上位|SBB|引き戻し濃厚|^天国$/.test(t) ? 'v3' : /濃厚|期待|チャンス|以上|準備/.test(t) ? 'v2' : 'v1';
 function layout(b, n) {
   const ls = String(b || '').replace(/\r/g, '').split('\n'), out = [];
   let i = 0;
@@ -264,6 +276,15 @@ function layout(b, n) {
       const w = Math.max(...rows.map(r => r.length));
       const head = rows.length >= 2 && !/[0-9０-９]/.test(plain(rows[0].join(''))) && rows[0].every(c => c && plain(c).length <= 14);
       // 2026-12-10 1列目(状態)は、空欄か同じ文字が続く行をまとめて1つのマスにする(縦にまたがって折り返す・小さめの字)。表をスマホ幅に収めるため。折り返す位置はデータ側のゼロ幅スペース(U+200B)で指定(例「設定\u200b変更後」)。無ければその語は折り返さない
+      // 2026-12-15 ボイス・セリフの一覧はカード型で表示(セリフを大きく、示唆内容を色付きの札で)
+      const prev = ls.slice(Math.max(0, i - rows.length - 3), i - rows.length).join(' ');
+      const body = head ? rows.slice(1) : rows;
+      const isVoice = w <= 4 && body.length >= 2 && ((head && /ボイス|セリフ/.test(plain(rows[0][0]))) || (/ボイス|セリフ/.test(prev) && body.filter(r => /「/.test(r[0])).length >= body.length * 0.6));
+      if (isVoice) {
+        const lab = head ? rows[0] : [];
+        out.push('<div class="vcards">' + body.map(r => `<div class="vc"><div class="vq">${fmt(r[0] || '', n)}</div><div class="vbs">${r.slice(1).map((v, c) => v ? `<span class="vb ${vlv(plain(v))}">${w > 2 && lab[c + 1] ? `<small>${esc(plain(lab[c + 1]))}</small>` : ''}${fmt(v, n)}</span>` : '').join('')}</div></div>`).join('') + '</div>');
+        continue;
+      }
       const span = rows.map(() => 1), g0 = w >= 3;
       if (g0) for (let k = head ? 1 : 0; k < rows.length;) { let e = k + 1; while (e < rows.length && rows[k][0] && (!rows[e][0] || rows[e][0] === rows[k][0])) span[e++] = 0; span[k] = e - k; k = e; }
       out.push('<div class="tw"><table>' + rows.map((r, k) => '<tr' + (head && k === 0 ? ' class="th"' : '') + '>' + Array.from({ length: w }, (_, c) => { const v = r[c] || ''; if (g0 && c === 0 && !(head && k === 0)) { if (!span[k]) return ''; return `<td class="rg"${span[k] > 1 ? ` rowspan="${span[k]}"` : ''}>${v ? fmt(v, n) : ''}</td>`; } return `<td${!v && k ? ' class="em0"' : plain(v).length <= 7 ? ' class="nw"' : ''}>${v ? fmt(v, n) : ''}</td>`; }).join('') + '</tr>').join('') + '</table></div>');
@@ -361,17 +382,53 @@ function xYameTarget(m, phrase, own) {
   const h = m.sections.findIndex((s, i) => i !== own && cat(s) === 'yame' && s.t.includes('「' + q + '」'));
   return h >= 0 ? { i: h, at: 0 } : null;
 }
+// 画像のある見出しの「名前の部分」(ボイス・アイキャッチ・クリスタル・御白洲ビジョン等)を、やめ方の本文からその見出しへ飛べる言葉にする(2026-12-15b)
+const KW_STOP = /^(演出|演出写真|演出の見た目|元画像|概要|示唆|示唆内容|基本|止め方|やめ方|やめどき注意|やめどき注意リスト|見方|見分け方|データ|履歴|ゲームフロー|画像|メモ|スルー|打ち出し|キャラ|モード|色)$/;
+const KW_GEN = ['ボイス', 'セリフ', 'アイキャッチ', '終了画面', 'ステージ', 'ランプ', 'スタンプ', 'ロゴ', '一枚絵', '1枚絵', '絵画', 'クリスタル', 'ビジョン', 'エンディング', 'カットイン', '背景'];
+function imgKeys(m) {
+  const out = [];
+  // 演出タブの見出しを先に見る(同じ言葉なら演出の画像へ飛ばす)
+  const ord = m.sections.map((s, i) => i).sort((x, y) => (cat(m.sections[y]) === 'ensh') - (cat(m.sections[x]) === 'ensh') || x - y);
+  ord.forEach(i => { const s = m.sections[i];
+    if (!(s.imgs || []).length) return;
+    // ボイス・セリフ・アイキャッチなど、演出の種類を表す言葉は見出しの一部でも鍵にする(ボイス一覧の画像などへ飛べるように)
+    KW_GEN.forEach(g => { if (s.t.includes(g) && !out.some(x => x.w === g)) out.push({ w: g, i }); });
+    s.t.split(/[（）()「」『』・、\s/／]|の/).forEach(w => {
+      w = w.replace(/^[※＊*]+/, '').replace(/狙い$/, '');
+      if (!w || KW_STOP.test(w) || /^\d/.test(w)) return;
+      [w, w.replace(/(示唆|演出|概要|一覧)$/, '')].forEach(v => { if (v.length >= 3 && !KW_STOP.test(v) && !out.some(x => x.w === v)) out.push({ w: v, i }); });
+    });
+  });
+  return out.sort((x, y) => y.w.length - x.w.length);
+}
+const reEsc = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function linkYame(m) {
   const pane = document.getElementById('pane'); if (!pane) return;
-  const RX = /[^\s・、。，,：:…『』（）()＜＞<>｜|\/／]+?狙い(?!目)|やめ(?:どき|時|方)?の?注意リスト|(?:上位)?(?:AT|CZ|ボーナス|ST)「[^」]+」当選時のやめ(?:どき|時|方)/g;
+  const keys = imgKeys(m);
+  const KW = keys.length ? keys.map(x => reEsc(x.w)).join('|') : '(?!)';
+  const RX = new RegExp('[^\\s・、。，,：:…『』（）()＜＞<>｜|\\/／]+?狙い(?!目)|やめ(?:どき|時|方)?の?注意リスト|(?:上位)?(?:AT|CZ|ボーナス|ST)「[^」]+」当選時のやめ(?:どき|時|方)|' + KW, 'g');
   pane.querySelectorAll('section.sec').forEach(sec => {
     const own = sec.id && /^s\d+$/.test(sec.id) ? +sec.id.slice(1) : -1;
+    const done = new Set();
     const w = document.createTreeWalker(sec, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest('h2,button,a,.xl') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
     const nodes = []; while (w.nextNode()) nodes.push(w.currentNode);
     nodes.forEach(n => {
       const tx = n.nodeValue; let last = 0, hit = false; const fr = document.createDocumentFragment();
+      const lineTx = (n.parentElement.closest('div,td,li') || n.parentElement).textContent;
       tx.replace(RX, (ph, pos) => {
-        const tg = /当選時のやめ/.test(ph) ? xYameTarget(m, ph, own) : xTarget(m, ph, own);
+        let tg = null;
+        if (/当選時のやめ/.test(ph)) tg = xYameTarget(m, ph, own);
+        else if (/狙い$|注意リスト$/.test(ph)) {
+          tg = xTarget(m, ph, own);
+          if (!tg && /演出狙い$/.test(ph)) {
+            // 「示唆演出狙い」など：同じ行に画像のある演出の名前があれば、その画像の見出しへ
+            const k = keys.filter(x => x.i !== own && lineTx.includes(x.w)).sort((x, y) => lineTx.lastIndexOf(y.w) - lineTx.lastIndexOf(x.w))[0];
+            if (k) tg = { i: k.i, at: ph.search(/[^はのをがでに、]*演出狙い$/) };
+          }
+        } else {
+          const k = keys.find(x => x.w === ph);
+          if (k && k.i !== own && !done.has(k.w)) { tg = { i: k.i, at: 0 }; done.add(k.w); }
+        }
         if (!tg) return ph;
         const st = pos + Math.max(0, tg.at);
         fr.append(tx.slice(last, st));
