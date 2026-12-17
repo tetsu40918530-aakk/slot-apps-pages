@@ -215,7 +215,7 @@ const DATA_URL = 'https://script.google.com/macros/s/AKfycbyXzmaH22ngxBVFCqWBm_D
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_V = '2026-12-15f';
+const APP_V = '2026-12-17a';
 // 2026-12-08〜 本体は GitHub Pages から読み込み役(Netlify)経由で表示。新しい版かどうかは本体の置き場を見て確かめる
 const BODY_URL = 'https://tetsu40918530-aakk.github.io/slot-apps-pages/hyena-kijun/index.html';
 const RECENT_DAYS = 30;
@@ -357,7 +357,7 @@ function paneHtml(m) {
 }
 
 // やめ方の本文に出てくる「〇〇狙い」「やめどき注意リスト」「〇〇当選時のやめどき」を、その見出しへのリンクにする(2026-12-15)
-let yameRet = null; // { id, y } やめ方に戻る位置
+let yameRet = null; // { id, tab, y } リンクを押した元のタブと位置(2026-12-17: やめ方以外のタブからも)
 const xCore = t => t.replace(/（[^）]*）|\([^)]*\)/g, '').replace(/[\s:：]/g, '').replace(/狙い$/, '');
 function xTarget(m, phrase, own) {
   const ph = phrase.replace(/\s/g, '');
@@ -377,10 +377,23 @@ function xTarget(m, phrase, own) {
   }
   return best;
 }
+// 「AT当選時のやめどき」「上位AT「〇〇」当選時のヤメ時」「やめどき詳細」→ やめ方タブの該当見出し(2026-12-17 かっこ無し・ヤメ・止めにも対応)
 function xYameTarget(m, phrase, own) {
-  const q = (phrase.match(/「([^」]+)」/) || [])[1]; if (!q) return null;
-  const h = m.sections.findIndex((s, i) => i !== own && cat(s) === 'yame' && s.t.includes('「' + q + '」'));
-  return h >= 0 ? { i: h, at: 0 } : null;
+  const ys = m.sections.map((s, i) => ({ s, i })).filter(x => x.i !== own && cat(x.s) === 'yame' && !/注意/.test(x.s.t));
+  const ownY = own >= 0 && cat(m.sections[own]) === 'yame'; // やめ方の見出しの中から別のやめ方へは、名前が合うときだけ飛ばす
+  if (!ys.length) return null;
+  if (/詳細$/.test(phrase)) return ownY ? null : { i: ys[0].i, at: 0 };
+  const core = phrase.replace(/当選時.*$/, ''), q = (core.match(/「([^」]+)」/) || [])[1];
+  const top = /^上位/.test(core), name = core.replace(/「[^」]*」/g, '').replace(/^上位/, '');
+  let best = null;
+  ys.forEach(({ s, i }) => {
+    let sc = 0;
+    if (q && s.t.includes('「' + q + '」')) sc = 100;
+    else if (name.length >= 2 && s.t.replace(/「[^」]*」/g, '').includes(name)) sc = 60 + (top === /上位/.test(s.t) ? 20 : -50);
+    if (sc >= 50 && (!best || sc > best.sc)) best = { i, sc };
+  });
+  if (best) return { i: best.i, at: 0 };
+  return ys.length === 1 && !ownY ? { i: ys[0].i, at: 0 } : null;
 }
 // 画像のある見出しの「名前の部分」(ボイス・アイキャッチ・クリスタル・御白洲ビジョン等)を、やめ方の本文からその見出しへ飛べる言葉にする(2026-12-15b)
 const KW_STOP = /^(演出|演出写真|演出の見た目|元画像|概要|示唆|示唆内容|基本|止め方|やめ方|やめどき注意|やめどき注意リスト|見方|見分け方|データ|履歴|ゲームフロー|画像|メモ|スルー|打ち出し|キャラ|モード|色)$/;
@@ -390,7 +403,7 @@ function imgKeys(m) {
   // 演出タブの見出しを先に見る(同じ言葉なら演出の画像へ飛ばす)
   const ord = m.sections.map((s, i) => i).sort((x, y) => (cat(m.sections[y]) === 'ensh') - (cat(m.sections[x]) === 'ensh') || x - y);
   ord.forEach(i => { const s = m.sections[i];
-    if (!(s.imgs || []).length) return;
+    if (!(s.imgs || []).length && cat(s) !== 'ensh') return; // 画像のある見出しと、演出タブの見出し(画像なしでも)へ飛べる
     // ボイス・セリフ・アイキャッチなど、演出の種類を表す言葉は見出しの一部でも鍵にする(ボイス一覧の画像などへ飛べるように)
     KW_GEN.forEach(g => { if (s.t.includes(g) && !out.some(x => x.w === g)) out.push({ w: g, i }); });
     s.t.split(/[（）()「」『』・、\s/／]|の/).forEach(w => {
@@ -406,7 +419,8 @@ function linkYame(m) {
   const pane = document.getElementById('pane'); if (!pane) return;
   const keys = imgKeys(m);
   const KW = keys.length ? keys.map(x => reEsc(x.w)).join('|') : '(?!)';
-  const RX = new RegExp('[^\\s・、。，,：:…『』（）()＜＞<>｜|\\/／]+?狙い(?!目)|やめ(?:どき|時|方)?の?注意リスト|(?:上位)?(?:AT|CZ|ボーナス|ST)「[^」]+」当選時のやめ(?:どき|時|方)|' + KW, 'g');
+  const tab = curTab(m);
+  const RX = new RegExp('(?:上位)?[A-Za-zＡ-Ｚァ-ヶー]+(?:「[^」]+」)?当選時の?(?:やめ|ヤメ|止め)(?:どき|時|方)?|(?:やめ|ヤメ|止め)(?:どき|時|方)?詳細|[^\\s・、。，,：:…『』（）()＜＞<>｜|\\/／]+?狙い(?!目)|(?:やめ|ヤメ|止め)(?:どき|時|方)?の?注意リスト|' + KW, 'g');
   pane.querySelectorAll('section.sec').forEach(sec => {
     const own = sec.id && /^s\d+$/.test(sec.id) ? +sec.id.slice(1) : -1;
     const done = new Set();
@@ -417,8 +431,10 @@ function linkYame(m) {
       const lineTx = (n.parentElement.closest('div,td,li') || n.parentElement).textContent;
       tx.replace(RX, (ph, pos) => {
         let tg = null;
-        if (/当選時のやめ/.test(ph)) tg = xYameTarget(m, ph, own);
+        if (/当選時の?(?:やめ|ヤメ|止め)|詳細$/.test(ph)) tg = xYameTarget(m, ph, own);
         else if (/狙い$|注意リスト$/.test(ph)) {
+          // やめ方以外のタブでは「〇〇狙いを参照」「〇〇狙いも確認」「〇〇狙いへ」のように、参照先として書かれている所だけリンクにする
+          if (tab !== 'yame' && /狙い$/.test(ph) && (!/^[をもは]?(?:参照|確認)|^へ/.test(tx.slice(pos + ph.length)) || ph.replace(/^.*[はのをがでに、…]/, '').length < 5)) return ph; // 「…天井狙いへ」のように短くてどれか決まらないものはリンクにしない
           tg = xTarget(m, ph, own);
           if (!tg && /演出狙い$/.test(ph)) {
             // 「示唆演出狙い」など：同じ行に画像のある演出の名前があれば、その画像の見出しへ
@@ -427,7 +443,9 @@ function linkYame(m) {
           }
         } else {
           const k = keys.find(x => x.w === ph);
-          if (k && k.i !== own && !done.has(k.w)) { tg = { i: k.i, at: 0 }; done.add(k.w); }
+          // やめ方以外のタブでは、演出・示唆の見出し(演出タブ・演出の言葉が入った見出し)へのリンクだけにする
+          const ok = k && (tab === 'yame' || cat(m.sections[k.i]) === 'ensh' || ENSH_T(m.sections[k.i].t));
+          if (ok && k.i !== own && !done.has(k.w)) { tg = { i: k.i, at: 0 }; done.add(k.w); }
         }
         if (!tg) return ph;
         const st = pos + Math.max(0, tg.at);
@@ -443,12 +461,13 @@ function retBtn() {
   let b = document.getElementById('retbtn'); const m = cur();
   const show = yameRet && m && m.id === yameRet.id && location.hash !== '#memo';
   if (!show) { if (b) b.remove(); if (yameRet && (!m || m.id !== yameRet.id)) yameRet = null; return; }
-  if (!b) { b = document.createElement('button'); b.id = 'retbtn'; b.className = 'retbtn'; b.textContent = '← やめ方に戻る'; b.onclick = () => { const y = yameRet.y; yameRet = null; goTab('yame', -1); window.scrollTo(0, y); retBtn(); }; document.body.append(b); }
+  if (!b) { b = document.createElement('button'); b.id = 'retbtn'; b.className = 'retbtn'; b.onclick = () => { const { tab, y } = yameRet; yameRet = null; goTab(tab, -1); window.scrollTo(0, y); retBtn(); }; document.body.append(b); }
+  b.textContent = '← ' + ((TABS.find(x => x[0] === yameRet.tab) || [, 'もとの所'])[1]) + 'に戻る';
 }
 function xJump(i) {
   const m = cur(); if (!m || !m.sections[i]) return;
   const t = cat(m.sections[i]);
-  if (curTab(m) === 'yame') yameRet = { id: m.id, y: window.scrollY };
+  if (curTab(m) !== 'memo') yameRet = { id: m.id, tab: curTab(m), y: window.scrollY };
   if (t !== curTab(m)) goTab(t, 1);
   const el = document.getElementById('s' + i); if (el) { const hd = Math.max(0, ...[...document.querySelectorAll('header,.ptabs,.chips')].map(x => x.getBoundingClientRect().bottom).filter(v => v < innerHeight / 2)); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 8 - (hd > 0 ? hd + (el.getBoundingClientRect().top < hd ? 0 : 0) : 0)); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
   retBtn();
@@ -575,7 +594,7 @@ function render() {
   const m = cur();
   app.innerHTML = location.hash === '#memo' ? memoPage() : m ? detailView(m) : listView();
   window.scrollTo(0, keepY);
-  if (m && location.hash !== '#memo' && curTab(m) === 'yame') linkYame(m);
+  if (m && location.hash !== '#memo' && curTab(m) !== 'memo') linkYame(m);
   retBtn();
 }
 
