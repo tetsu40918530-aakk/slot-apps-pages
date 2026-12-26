@@ -122,7 +122,10 @@ h1{font-size:clamp(30px,7vw,44px);line-height:1.05;margin:4px 0 6px;font-weight:
 .rlines{font-size:14px;color:var(--ink);white-space:pre-wrap;margin:2px 8px 4px 0}
 .hint{font-size:12px;color:var(--sub)}
 .ptabs{display:flex;position:sticky;top:66px;z-index:4;background:var(--bg);border:2px solid var(--ink);border-radius:10px;overflow:hidden;margin:2px 0 6px}
-.ptabs button{flex:1;border:0;background:var(--bg);height:46px;font-size:15px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:3px;padding:0 2px;white-space:nowrap}
+.ptabs button{flex:1;position:relative;border:0;background:var(--bg);height:52px;font-size:15px;line-height:1.15;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0 1px;white-space:nowrap}
+.ptabs .l2{font-size:13px;line-height:1.1;text-align:center}
+.ptabs .udot{position:absolute;bottom:8px;left:calc(50% + 9px);margin:0;width:7px;height:7px}
+.rireh{font-size:16px;font-weight:900;margin:10px 0 -4px}
 .ptabs button+button{border-left:2px solid var(--ink)}
 .ptabs small{font-size:11px;font-weight:700;color:var(--sub)}
 .ptabs .on{background:var(--ink);color:var(--bg)}.ptabs .on small{color:inherit;opacity:.7}
@@ -224,7 +227,7 @@ const DATA_URL = 'https://script.google.com/macros/s/AKfycbyXzmaH22ngxBVFCqWBm_D
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_V = '2026-12-26a';
+const APP_V = '2026-12-26b';
 // 2026-12-08〜 本体は GitHub Pages から読み込み役(Netlify)経由で表示。新しい版かどうかは本体の置き場を見て確かめる
 const BODY_URL = 'https://tetsu40918530-aakk.github.io/slot-apps-pages/hyena-kijun/index.html';
 const RECENT_DAYS = 30;
@@ -319,9 +322,23 @@ function layout(b, n) {
 const YAME_T = t => /やめ|ヤメ|止め|続行/.test(t);
 const YAME_L = /やめ|ヤメ|止め|!!/, YAME_X = /やめ狙い|止め方では/;
 const ENSH_T = t => /演出|ボイス|画面|示唆|セリフ|スタンプ|ランプ|アイキャッチ|フラッシュ|ビジョン|絵画|告知|ステージ|点灯|クリスタル/.test(t);
-const cat = s => RESE_T(s.t) ? 'rise' : YAME_T(s.t) ? 'yame' : ENSH_T(s.t) && !s.t.includes('狙い') ? 'ensh' : 'nerai';
-const TABS = [['nerai', '狙い目'], ['yame', 'やめ方'], ['ensh', '演出'], ['rise', 'リセ'], ['memo', 'メモ']];
+// 2026-12-26 データカウンター・液晶の履歴の見方を集めるタブ(見出し名で自動で分ける)
+const RIRE_T = t => /履歴|データカウンター|データの見方|見抜き方/.test(t);
+const cat = s => RESE_T(s.t) ? 'rise' : YAME_T(s.t) ? 'yame' : RIRE_T(s.t) ? 'rire' : ENSH_T(s.t) && !s.t.includes('狙い') ? 'ensh' : 'nerai';
+const TABS = [['nerai', '狙い目'], ['yame', 'やめ方'], ['rire', '履歴の見方'], ['ensh', '演出'], ['rise', 'リセ'], ['memo', 'メモ']];
 const enshImgs = m => m.sections.map((s, i) => i).filter(i => { const s = m.sections[i]; return cat(s) !== 'ensh' && (s.imgs || []).length && (cat(s) === 'yame' || ENSH_T(s.t)); });
+// ほかの見出しの本文にある履歴の説明(見出し行はその下の空行まで、ほかは行ごと)。「〇〇を参照」だけの行は除く
+const RIRE_L = /【[^】]*履歴[^】]*】|^▼.*履歴|^（下の[^）]*履歴|履歴例|履歴は(?:、|以下)|した履歴|終わった履歴|履歴の見極め|データカウンター履歴は/;
+function rireLines(b) {
+  const ls = String(b || '').split('\n'), out = [];
+  for (let j = 0; j < ls.length; j++) {
+    const l = ls[j]; if (!RIRE_L.test(l) || /を参照/.test(l)) continue;
+    out.push(l);
+    if (/^[【▼]/.test(l) || /履歴は(?:、|以下)|見極め/.test(l)) while (j + 1 < ls.length && ls[j + 1].trim()) out.push(ls[++j]);
+  }
+  return out;
+}
+const rireEx = m => m.sections.map((s, i) => ({ i, ls: cat(s) === 'rire' ? [] : rireLines(s.b) })).filter(x => x.ls.length);
 let tabSt = { id: '', tab: '' };
 function yameLines(b) {
   const ls = String(b || '').split('\n'), out = [];
@@ -333,7 +350,7 @@ function yameLines(b) {
   return out;
 }
 const yameEx = m => m.sections.map((s, i) => ({ i, ls: cat(s) === 'yame' ? [] : yameLines(s.b) })).filter(x => x.ls.length);
-const tabsOf = m => TABS.filter(([k]) => k === 'yame' || k === 'memo' || m.sections.some(s => cat(s) === k) || (k === 'ensh' && enshImgs(m).length));
+const tabsOf = m => TABS.filter(([k]) => k === 'yame' || k === 'memo' || m.sections.some(s => cat(s) === k) || (k === 'ensh' && enshImgs(m).length) || (k === 'rire' && rireEx(m).length));
 function curTab(m) {
   const ks = tabsOf(m).map(x => x[0]);
   if (tabSt.id !== m.id || !ks.includes(tabSt.tab)) {
@@ -351,11 +368,11 @@ const imgBtns = (s, i) => `<div class="imgs ${s.imgs.length === 1 ? 'one' : ''}"
 function paneHtml(m) {
   const tab = curTab(m), tabs = tabsOf(m), ex = yameEx(m);
   const idx = m.sections.map((s, i) => i).filter(i => cat(m.sections[i]) === tab);
-  const gi = enshImgs(m);
-  const upd = k => m.sections.some(s => cat(s) === k && isRecent(s.u)) || (k === 'yame' && ex.some(x => isRecent(m.sections[x.i].u))) || (k === 'ensh' && gi.some(i => isRecent(m.sections[i].u)));
-  const cnt = k => k === 'memo' ? notesOf('m:' + m.id).length : m.sections.filter(s => cat(s) === k).length + (k === 'yame' && ex.length ? 1 : 0) + (k === 'ensh' && gi.length ? 1 : 0);
+  const gi = enshImgs(m), ri = rireEx(m);
+  const upd = k => m.sections.some(s => cat(s) === k && isRecent(s.u)) || (k === 'yame' && ex.some(x => isRecent(m.sections[x.i].u))) || (k === 'ensh' && gi.some(i => isRecent(m.sections[i].u))) || (k === 'rire' && ri.some(x => isRecent(m.sections[x.i].u)));
+  const cnt = k => k === 'memo' ? notesOf('m:' + m.id).length : m.sections.filter(s => cat(s) === k).length + (k === 'yame' && ex.length ? 1 : 0) + (k === 'ensh' && gi.length ? 1 : 0) + (k === 'rire' && ri.length ? 1 : 0);
   if (tab === 'memo') return `<div id="tabtop"></div>
-  <nav class="ptabs" role="tablist" aria-label="区分">${tabs.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}" class="${k}${k === tab ? ' on' : ''}">${l}<small>${cnt(k)}</small></button>`).join('')}</nav>
+  <nav class="ptabs" role="tablist" aria-label="区分">${tabs.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}" class="${k}${k === tab ? ' on' : ''}">${k === 'rire' ? '<span class="l2">履歴の<br>見方</span>' : l}<small>${cnt(k)}</small></button>`).join('')}</nav>
   <div id="pane">${memoPane('m:' + m.id, m.name, 'この機種の自分用メモ')}</div>
   <p class="swhint">左右にスワイプで「${tabs.map(x => x[1]).join('・')}」を切り替え</p>`;
   const chips = idx.map(i => `<a href="#${esc(m.id)}" data-jump="${i}" class="${tab === 'rise' ? 'rise' : ''}">${esc(m.sections[i].t.replace('（リセまとめ）', ''))}</a>`);
@@ -363,14 +380,17 @@ function paneHtml(m) {
   if (showEx) chips.push(`<a href="#${esc(m.id)}" data-jump="yex">ほかの見出しの注意点</a>`);
   const showGi = tab === 'ensh' && gi.length;
   if (showGi) chips.push(`<a href="#${esc(m.id)}" data-jump="gal">ほかの見出しの画像</a>`);
+  const showRi = tab === 'rire' && ri.length;
+  if (showRi) chips.push(`<a href="#${esc(m.id)}" data-jump="rex">ほかの見出しの履歴</a>`);
   return `<div id="tabtop"></div>
-  <nav class="ptabs" role="tablist" aria-label="区分">${tabs.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}" class="${k}${k === tab ? ' on' : ''}">${l}<small>${cnt(k)}</small>${upd(k) ? '<i class="udot"></i>' : ''}</button>`).join('')}</nav>
+  <nav class="ptabs" role="tablist" aria-label="区分">${tabs.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}" class="${k}${k === tab ? ' on' : ''}">${k === 'rire' ? '<span class="l2">履歴の<br>見方</span>' : l}<small>${cnt(k)}</small>${upd(k) ? '<i class="udot"></i>' : ''}</button>`).join('')}</nav>
   ${chips.length > 1 ? `<nav class="chips" aria-label="見出し">${chips.join('')}</nav>` : ''}
   ${idx.some(i => ugAny(m.sections[i])) ? UG_LEG : ''}
-  <div id="pane">${idx.map(i => secHtml(m, m.sections[i], i)).join('')}
+  <div id="pane">${tab === 'rire' ? '<p class="rireh">データカウンター履歴の見方</p>' : ''}${idx.map(i => secHtml(m, m.sections[i], i)).join('')}
   ${showEx ? `<section class="sec yex" id="syex"><h2>ほかの見出しのやめ方・注意点</h2><p class="hint">狙い目やリセの欄にある、やめに関する行と赤字の行を集めています</p>${ex.map(({ i, ls }) => `<div class="rsec"><button class="rt rtb" data-totab="${i}">${esc(m.sections[i].t.replace('（リセまとめ）', ''))} ›</button><div class="rlines">${fmt(ls.join('\n'))}</div></div>`).join('')}</section>` : ''}
   ${showGi ? `<section class="sec" id="sgal"><h2>ほかの見出しの画像</h2>${gi.map(i => { const s = m.sections[i]; return `<div class="rsec"><button class="rt rtb" data-totab="${i}">${esc(s.t)} ›</button>${imgBtns(s, i)}</div>`; }).join('')}</section>` : ''}
-  ${!idx.length && !showEx && !showGi ? `<p class="empty">${tab === 'yame' ? 'やめ方の記載はありません' : 'まだ何も書かれていません'}</p>` : ''}</div>
+  ${showRi ? `<section class="sec" id="srex"><h2>ほかの見出しにある履歴の説明</h2>${ri.map(({ i, ls }) => { const s = m.sections[i]; return `<div class="rsec"><button class="rt rtb" data-totab="${i}">${esc(s.t.replace('（リセまとめ）', ''))} ›</button><div class="rlines">${fmt(ls.join('\n'))}</div>${(s.imgs || []).length ? imgBtns(s, i) : ''}</div>`; }).join('')}</section>` : ''}
+  ${!idx.length && !showEx && !showGi && !showRi ? `<p class="empty">${tab === 'yame' ? 'やめ方の記載はありません' : 'まだ何も書かれていません'}</p>` : ''}</div>
   ${tabs.length > 1 ? `<p class="swhint">左右にスワイプで「${tabs.map(x => x[1]).join('・')}」を切り替え</p>` : ''}`;
 }
 
@@ -438,7 +458,7 @@ function linkYame(m) {
   const keys = imgKeys(m);
   const KW = keys.length ? keys.map(x => reEsc(x.w)).join('|') : '(?!)';
   const tab = curTab(m);
-  const RX = new RegExp('(?:上位)?[A-Za-zＡ-Ｚァ-ヶー]+(?:「[^」]+」)?当選時の?(?:やめ|ヤメ|止め)(?:どき|時|方)?|(?:やめ|ヤメ|止め)(?:どき|時|方)?詳細|[^\\s・、。，,：:…『』（）()＜＞<>｜|\\/／]+?狙い(?!目)|(?:やめ|ヤメ|止め)(?:どき|時|方)?の?注意リスト|' + KW, 'g');
+  const RX = new RegExp('(?<=「)[^「」]*(?:データカウンター|履歴|見方|見抜き方)[^「」]*(?=」)|(?:上位)?[A-Za-zＡ-Ｚァ-ヶー]+(?:「[^」]+」)?当選時の?(?:やめ|ヤメ|止め)(?:どき|時|方)?|(?:やめ|ヤメ|止め)(?:どき|時|方)?詳細|[^\\s・、。，,：:…『』（）()＜＞<>｜|\\/／]+?狙い(?!目)|(?:やめ|ヤメ|止め)(?:どき|時|方)?の?注意リスト|' + KW, 'g');
   pane.querySelectorAll('section.sec').forEach(sec => {
     const own = sec.id && /^s\d+$/.test(sec.id) ? +sec.id.slice(1) : -1;
     const done = new Set();
@@ -449,7 +469,10 @@ function linkYame(m) {
       const lineTx = (n.parentElement.closest('div,td,li') || n.parentElement).textContent;
       tx.replace(RX, (ph, pos) => {
         let tg = null;
-        if (/当選時の?(?:やめ|ヤメ|止め)|詳細$/.test(ph)) tg = xYameTarget(m, ph, own);
+        // 「データカウンターの見方」など、かっこの中が履歴タブの見出し名のとき(2026-12-26)
+        const rk = tx[pos - 1] === '「' && tx[pos + ph.length] === '」' ? m.sections.findIndex((s, i) => i !== own && cat(s) === 'rire' && s.t.startsWith(ph)) : -1;
+        if (rk >= 0) tg = { i: rk, at: 0 };
+        else if (/当選時の?(?:やめ|ヤメ|止め)|詳細$/.test(ph)) tg = xYameTarget(m, ph, own);
         else if (/狙い$|注意リスト$/.test(ph)) {
           // やめ方以外のタブでは「〇〇狙いを参照」「〇〇狙いも確認」「〇〇狙いへ」のように、参照先として書かれている所だけリンクにする
           if (tab !== 'yame' && /狙い$/.test(ph) && (!/^[をもは]?(?:参照|確認)|^へ/.test(tx.slice(pos + ph.length)) || ph.replace(/^.*[はのをがでに、…]/, '').length < 5)) return ph; // 「…天井狙いへ」のように短くてどれか決まらないものはリンクにしない
