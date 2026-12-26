@@ -131,6 +131,7 @@ h1{font-size:clamp(30px,7vw,44px);line-height:1.05;margin:4px 0 6px;font-weight:
 .sec{scroll-margin-top:176px}
 .rtb{background:var(--bg);font-family:inherit;min-height:30px}
 .swhint{font-size:12px;color:var(--sub);text-align:center;margin:18px 0 0}
+:root{--lc:light-dark(#7a1fc2,#cf9bff);--dc:light-dark(#0b6b3a,#5fd694);--ugtx:light-dark(#ffffff,#141414)}
 :root{--blue:light-dark(#0b5cd5,#6db3ff);--bluebg:light-dark(#e8f1ff,#13253d)}
 .gs{color:var(--blue);background:var(--bluebg);font-weight:900;border-radius:4px;padding:0 3px}
 .th{font-weight:900}
@@ -155,6 +156,14 @@ h1{font-size:clamp(30px,7vw,44px);line-height:1.05;margin:4px 0 6px;font-weight:
 .retbtn{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:50;border:0;border-radius:22px;background:var(--red);color:#fff;font-weight:900;font-size:15px;min-height:44px;padding:0 20px;box-shadow:0 4px 14px rgba(0,0,0,.3);font-family:inherit}
 .sec.flash{animation:flash 1.6s}
 @keyframes flash{0%,40%{background:var(--bluebg)}100%{background:transparent}}
+.ug{display:inline-block;font-size:.76em;font-weight:900;line-height:1.5;padding:0 5px;margin:0 3px 0 0;white-space:nowrap;text-indent:0;vertical-align:.08em}
+.ug.lc{background:var(--lc);color:var(--ugtx);border-radius:99px;padding:0 8px}
+.ug.dc{background:var(--dc);color:var(--ugtx);border-radius:3px}
+.lay tr.th td.uh-lc{box-shadow:inset 0 3px 0 var(--lc)}.lay tr.th td.uh-dc{box-shadow:inset 0 3px 0 var(--dc)}
+.lay td.uc-lc{box-shadow:inset 4px 0 0 var(--lc)}.lay td.uc-dc{box-shadow:inset 4px 0 0 var(--dc)}
+.lay td .gs:has(.ug){word-break:keep-all}
+.uleg{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px;font-weight:700;color:var(--sub);margin:6px 0 2px}
+.uleg .ug{font-size:12px}
 .vcards{display:flex;flex-direction:column;margin:6px 0 4px;border-top:1px solid var(--line)}
 .vc{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;padding:10px 2px;border-bottom:1px solid var(--line)}
 .vq{flex:1 1 55%;min-width:0;font-weight:800;font-size:15px;line-height:1.45}
@@ -215,7 +224,7 @@ const DATA_URL = 'https://script.google.com/macros/s/AKfycbyXzmaH22ngxBVFCqWBm_D
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_V = '2026-12-19a';
+const APP_V = '2026-12-26a';
 // 2026-12-08〜 本体は GitHub Pages から読み込み役(Netlify)経由で表示。新しい版かどうかは本体の置き場を見て確かめる
 const BODY_URL = 'https://tetsu40918530-aakk.github.io/slot-apps-pages/hyena-kijun/index.html';
 const RECENT_DAYS = 30;
@@ -246,7 +255,14 @@ const RESE_L = /リセ(?!ットされ)/;
 const TH_R = /[0-9０-９]+スルー(?:以上|以降|以下|目|〜|～|~)?/g;
 const GS_R = /(?:液晶|データカウンター|データ|AT間|CZ間|ST間|ボーナス間|ラッシュ間|BB間|有利区間)?[ 　]?[0-9０-９]+(?:[,，][0-9]{3})*[ 　]?[gGＧｇ](?:\+α)?[ 　]?(?:から|〜|～|~)(?:[0-9０-９]+[gGＧｇ]?)?/g;
 const deco = (h, on) => !on ? h : h.split(/(<[^>]+>)/).map(p => p.startsWith('<') ? p : p.replace(TH_R, '<b class="th">$&</b>').replace(GS_R, '<span class="gs">$&</span>').replace(/(^|｜)([ 　]*)不問(?=[ 　]*$)/gm, '$1$2<span class="gs">不問</span>')).join('');
-const fmt = (s, n) => hl(deco(linkify(s), n).replace(/!!(.+?)!!/g, '<strong class="em">$1</strong>').replace(/\?\?(.+?)\?\?/g, '<span class="gs">$1</span>'), query.trim());
+// 2026-12-26 ゲーム数を見る場所(液晶／データカウンター)を色と形の違う札にする(全機種共通・表示だけ)。数字や「ゲーム数」が続く所だけで、「液晶左下」「サブ液晶」など場所の説明は札にしない
+const UG_NUM = '(?=(?:<[^>]+>|[ 　:：約!?])*(?:(?:で|が|は|の|上の?)(?:<[^>]+>|[ 　約!?])*)?(?:[0-9０-９]|(?:(?:AT|CZ|ST|ボーナス|ラッシュ)間)?(?:ゲーム|[GgＧｇ])数(?!の?色|が[^ 　]*色|などの色)))';
+const UG_R = new RegExp('((?:店)?データカウンター|(?:店)?データ機)' + UG_NUM + '|(データ)(?=(?:<[^>]+>|[!?])*[0-9０-９]+[GgＧｇ])|(?<!サブ|上部の?|側の?)(左?液晶)' + UG_NUM, 'g');
+const ug = h => h.replace(UG_R, (x, d, e, l) => (d = d || e) ? `<span class="ug dc">${d}</span>` : `<span class="ug lc">${l}</span>`);
+const ugOf = t => { const m = [...plain(t).matchAll(UG_R)].map(x => x[1] || x[2] ? 'dc' : 'lc'); return m.length && m.every(x => x === m[0]) ? m[0] : ''; };
+const ugAny = s => plain(s.t + '\n' + s.b).search(UG_R) >= 0;
+const UG_LEG = '<div class="uleg" id="uleg"><span><span class="ug lc">液晶</span>台の画面で見る</span><span><span class="ug dc">データカウンター</span>台の上の表示器で見る</span></div>';
+const fmt = (s, n) => hl(ug(deco(linkify(s), n).replace(/!!(.+?)!!/g, '<strong class="em">$1</strong>').replace(/\?\?(.+?)\?\?/g, '<span class="gs">$1</span>')), query.trim());
 const plain = s => String(s || '').replace(/!!|\?\?/g, '');
 // 2026-12-08 本文をスマホ向けに整形して表示(全機種共通)。「｜」区切りの行は表、【】▼●は小見出し、・は箇条書き、※（は注記、長い文は「。」で改行
 const HD_L = /^\s*(?:【[^】]+】|[▼●■◆◎]|＜.+＞\s*$)/, LI_L = /^\s*[・･]/, NT_L = /^\s*[※＊(（]/;
@@ -285,9 +301,10 @@ function layout(b, n) {
         out.push('<div class="vcards">' + body.map(r => `<div class="vc"><div class="vq">${fmt(r[0] || '', n)}</div><div class="vbs">${r.slice(1).map((v, c) => v ? `<span class="vb ${vlv(plain(v))}">${w > 2 && lab[c + 1] ? `<small>${esc(plain(lab[c + 1]))}</small>` : ''}${fmt(v, n)}</span>` : '').join('')}</div></div>`).join('') + '</div>');
         continue;
       }
+      const uh = head ? rows[0].map(ugOf) : [];
       const span = rows.map(() => 1), g0 = w >= 3;
       if (g0) for (let k = head ? 1 : 0; k < rows.length;) { let e = k + 1; while (e < rows.length && rows[k][0] && (!rows[e][0] || rows[e][0] === rows[k][0])) span[e++] = 0; span[k] = e - k; k = e; }
-      out.push('<div class="tw"><table>' + rows.map((r, k) => '<tr' + (head && k === 0 ? ' class="th"' : '') + '>' + Array.from({ length: w }, (_, c) => { const v = r[c] || ''; if (g0 && c === 0 && !(head && k === 0)) { if (!span[k]) return ''; return `<td class="rg"${span[k] > 1 ? ` rowspan="${span[k]}"` : ''}>${v ? fmt(v, n) : ''}</td>`; } return `<td${!v && k ? ' class="em0"' : plain(v).length <= 7 ? ' class="nw"' : ''}>${v ? fmt(v, n) : ''}</td>`; }).join('') + '</tr>').join('') + '</table></div>');
+      out.push('<div class="tw"><table>' + rows.map((r, k) => '<tr' + (head && k === 0 ? ' class="th"' : '') + '>' + Array.from({ length: w }, (_, c) => { const v = r[c] || ''; if (g0 && c === 0 && !(head && k === 0)) { if (!span[k]) return ''; return `<td class="rg"${span[k] > 1 ? ` rowspan="${span[k]}"` : ''}>${v ? fmt(v, n) : ''}</td>`; } const uk = uh[c] ? (head && k === 0 ? 'uh-' : 'uc-') + uh[c] : ''; const kl = [!v && k ? 'em0' : plain(v).length <= 7 ? 'nw' : '', uk].filter(Boolean).join(' '); return `<td${kl ? ` class="${kl}"` : ''}>${v ? fmt(v, n) : ''}</td>`; }).join('') + '</tr>').join('') + '</table></div>');
       continue;
     }
     const cls = HD_L.test(l) && plain(l).length <= 40 ? 'hd' : LI_L.test(l) ? 'li' : NT_L.test(l) ? 'nt' : 'ln';
@@ -349,6 +366,7 @@ function paneHtml(m) {
   return `<div id="tabtop"></div>
   <nav class="ptabs" role="tablist" aria-label="区分">${tabs.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}" class="${k}${k === tab ? ' on' : ''}">${l}<small>${cnt(k)}</small>${upd(k) ? '<i class="udot"></i>' : ''}</button>`).join('')}</nav>
   ${chips.length > 1 ? `<nav class="chips" aria-label="見出し">${chips.join('')}</nav>` : ''}
+  ${idx.some(i => ugAny(m.sections[i])) ? UG_LEG : ''}
   <div id="pane">${idx.map(i => secHtml(m, m.sections[i], i)).join('')}
   ${showEx ? `<section class="sec yex" id="syex"><h2>ほかの見出しのやめ方・注意点</h2><p class="hint">狙い目やリセの欄にある、やめに関する行と赤字の行を集めています</p>${ex.map(({ i, ls }) => `<div class="rsec"><button class="rt rtb" data-totab="${i}">${esc(m.sections[i].t.replace('（リセまとめ）', ''))} ›</button><div class="rlines">${fmt(ls.join('\n'))}</div></div>`).join('')}</section>` : ''}
   ${showGi ? `<section class="sec" id="sgal"><h2>ほかの見出しの画像</h2>${gi.map(i => { const s = m.sections[i]; return `<div class="rsec"><button class="rt rtb" data-totab="${i}">${esc(s.t)} ›</button>${imgBtns(s, i)}</div>`; }).join('')}</section>` : ''}
@@ -543,7 +561,7 @@ function reseView() {
     if (q && !norm(m.name + ' ' + m.kana + ' ' + own.map(i => m.sections[i].t + ' ' + plain(m.sections[i].b)).join(' ')).includes(q)) return null;
     return { m, own, other };
   }).filter(Boolean), true);
-  return topHtml() + vseg() + sortSeg(rows.length + '機種') + (rows.length ? rows.map(({ m, own, other }) => `<div class="rrow">
+  return topHtml() + vseg() + sortSeg(rows.length + '機種') + (rows.length ? UG_LEG : '') + (rows.length ? rows.map(({ m, own, other }) => `<div class="rrow">
     <button class="rname" data-open="${esc(m.id)}">${hl(esc(m.name), query.trim())}</button>
     ${own.map(i => { const s = m.sections[i]; const lab = s.t.replace('（リセまとめ）', '');
       return `<div class="rsec">${lab !== 'リセ狙い' ? `<span class="rt">${esc(lab)}</span>` : ''}<div class="body lay">${layout(s.b, true)}</div></div>`; }).join('')}
@@ -583,7 +601,7 @@ function listView() {
 function secHtml(m, s, i) {
   const isRise = s.t.startsWith('リセ狙い');
   return `<section class="sec ${isRise?'rise':''}" id="s${i}">
-    <h2>${hl(esc(s.t), query.trim())}${isRecent(s.u) ? `<span class="ubadge">更新 ${esc(md(s.u))}</span>` : ''}</h2>
+    <h2>${hl(ug(esc(s.t)), query.trim())}${isRecent(s.u) ? `<span class="ubadge">更新 ${esc(md(s.u))}</span>` : ''}</h2>
     ${s.b ? `<div class="body lay">${layout(s.b, cat(s) !== 'yame' && cat(s) !== 'ensh')}</div>` : ''}
     ${s.imgs.length ? imgBtns(s, i) : ''}
   </section>`;
