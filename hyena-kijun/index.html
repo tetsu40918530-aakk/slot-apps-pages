@@ -227,7 +227,7 @@ const DATA_URL = 'https://script.google.com/macros/s/AKfycbyXzmaH22ngxBVFCqWBm_D
 const $ = s => document.querySelector(s);
 const app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const APP_V = '2026-12-26b';
+const APP_V = '2026-12-26c';
 // 2026-12-08〜 本体は GitHub Pages から読み込み役(Netlify)経由で表示。新しい版かどうかは本体の置き場を見て確かめる
 const BODY_URL = 'https://tetsu40918530-aakk.github.io/slot-apps-pages/hyena-kijun/index.html';
 const RECENT_DAYS = 30;
@@ -524,11 +524,16 @@ function setView(v, d) { if (v === viewMode) return; viewMode = v; try { localSt
 let viewMode = 'm', pendingJump = null;
 try { viewMode = localStorage.getItem('hy-view') === 'r' ? 'r' : 'm'; } catch (e) {}
 let reseOrder = [];
+// 更新順の並べ替え（2026-12-26）：日付が同じなら更新した時刻 ts（日本時間 'YYYY-MM-DDTHH:MM'）の新しい順。
+// ts は更新日と同じ日のものだけ使う。ts が無いもの同士は、後から足した機種（order が大きい方）を上にする
+const TS0 = { m42: '2026-12-26T09:38', m43: '2026-12-26T10:34', m44: '2026-12-26T13:12', m09: '2026-12-10T16:11:46', m07: '2026-12-10T16:11:45', m26: '2026-12-10T16:11:44', m08: '2026-12-10T16:11:42', m04: '2026-12-10T08:41', m39: '2026-12-08T15:41', m11: '2026-12-08T14:18' }; // ts を付け始める前の分
+const tsOf = (m, date) => [m.ts, TS0[m.id]].map(t => String(t || '')).filter(t => t.slice(0, 10) === date).sort().pop() || '';
+const newer = (a, da, b, db) => String(db).localeCompare(String(da)) || tsOf(b, String(db)).localeCompare(tsOf(a, String(da))) || (b.order || 0) - (a.order || 0);
 function sortRows(rows, rese) {
   const k = m => norm(m.kana || m.name);
   const ro = m => { const i = reseOrder.indexOf(m.id); return i < 0 ? 9999 : i; };
   if (sortKey === 'kana') rows.sort((a, b) => k(a.m).localeCompare(k(b.m), 'ja'));
-  else if (sortKey === 'upd') rows.sort((a, b) => String(b.m.updated).localeCompare(String(a.m.updated)) || a.m.order - b.m.order);
+  else if (sortKey === 'upd') rows.sort((a, b) => newer(a.m, a.m.updated || '', b.m, b.m.updated || ''));
   else if (rese && reseOrder.length) rows.sort((a, b) => ro(a.m) - ro(b.m) || a.m.order - b.m.order);
   else rows.sort((a, b) => a.m.order - b.m.order);
   return rows;
@@ -558,7 +563,7 @@ function recentItems() {
     out.push({ kind: 'upd', m, ix, date, added: add });
   });
   (removed || []).forEach(r => { if (r && r.name && isRecent(r.date)) out.push({ kind: 'del', name: r.name, date: r.date }); });
-  return out.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  return out.sort((a, b) => newer(a.m || {}, a.date, b.m || {}, b.date));
 }
 function topHtml() {
   const last = `<p class="lastload">${who ? `<span class="who">${esc(who)}さん</span>　` : ''}${lastLoad ? `最終読み込み：${esc(hm(lastLoad))}` : ''}<button class="lo" data-act="logout">${loAsk ? 'もう一度押すとログアウト' : 'ログアウト'}</button></p>`;
